@@ -1,0 +1,10 @@
+# La firma no se publica nunca
+*.jks
+*.keystore
+*.p12
+firma.txt
+# Lo que sale al compilar y al probar
+app/out/
+*.idsig
+*.apk
+!descargas/**/*.apk
