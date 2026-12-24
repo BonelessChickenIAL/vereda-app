@@ -156,3 +156,7 @@ body[data-s=ruta] #attr,body[data-s=salida] #attr{bottom:calc(58vh + 5px)}
 body[data-s=buscar] #attr,body[data-s=rutas] #attr,body[data-s=hist] #attr{display:none}
 body[data-s=nav] #attr,body[data-s=crear] #attr{bottom:calc(var(--ph,200px) + 5px)}
 body[data-s=nav] #toast{bottom:calc(var(--ph,200px) + 12px)}
+#exh{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(var(--tab) + 26px);background:#15211be6;color:#fff;border-radius:18px;padding:8px 16px;font-size:14.5px;white-space:nowrap;pointer-events:none}
+.mem{display:block;width:100%;text-align:left;padding:13px 0}.mem .row{display:flex;justify-content:space-between;gap:10px;margin-bottom:7px}.mem .row b{font:700 18px C;overflow-wrap:anywhere}.mem .row span{white-space:nowrap}.mem .bar{display:block}.mem small{display:block;color:var(--mut);font-size:14px;margin-top:7px;line-height:1.35}
+.card[disabled]{opacity:1;color:inherit}
+body[data-s=grupo] #attr{display:none}
