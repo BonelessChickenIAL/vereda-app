@@ -33,18 +33,20 @@ public final class MainActivity extends Activity implements LocationListener, Se
     private SensorManager sm;
     private boolean watching, visible, ready;
     private long lastHead;
-    private String inName, inText;
+    private static boolean hooked;
+    private String inText;
 
     // ---------- arranque ----------
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        if (!hooked) { hooked = true;
         final Thread.UncaughtExceptionHandler old = Thread.getDefaultUncaughtExceptionHandler();
         final File crash = new File(getFilesDir(), "crash.txt");
         Thread.setDefaultUncaughtExceptionHandler(new Thread.UncaughtExceptionHandler() { public void uncaughtException(Thread t, Throwable e) {
-            StringWriter w = new StringWriter(); e.printStackTrace(new PrintWriter(w));
+            try { StringWriter w = new StringWriter(); e.printStackTrace(new PrintWriter(w));
             Util.write(crash, (new Date() + " · Android " + Build.VERSION.SDK_INT + " · " + Build.MODEL + "\n" + w).getBytes());
-            if (old != null) old.uncaughtException(t, e);
-        } });
+            } catch (Throwable x) { /* sin memoria para el informe */ } finally { if (old != null) old.uncaughtException(t, e); }
+        } }); }
         tiles = new Tiles(this);
         net.execute(new Runnable() { public void run() { tiles.trim(); } });
         lm = (LocationManager) getSystemService(LOCATION_SERVICE);
@@ -53,7 +55,7 @@ public final class MainActivity extends Activity implements LocationListener, Se
         getWindow().setNavigationBarColor(0xFFFFFFFF);
         getWindow().getDecorView().setSystemUiVisibility(0x10); // iconos oscuros en la barra de navegación
         makeWeb();
-        take(getIntent());
+        if (b == null) take(getIntent()); // si Android rehace la pantalla, ese archivo ya se importó
     }
 
     private void makeWeb() {
@@ -106,8 +108,10 @@ public final class MainActivity extends Activity implements LocationListener, Se
     }
 
     // ---------- hacia la interfaz ----------
-    private void ev(final String type, final String json) {
-        h.post(new Runnable() { public void run() { if (web != null && ready) web.evaluateJavascript("window.__ev&&__ev(" + Util.js(type) + "," + json + ")", null); } });
+    private boolean ev(final String type, final String json) {
+        final String c;
+        try { c = "window.__ev&&__ev(" + Util.js(type) + "," + json + ")"; } catch (OutOfMemoryError e) { return false; }
+        return h.post(new Runnable() { public void run() { if (web != null && ready) web.evaluateJavascript(c, null); } });
     }
 
     @Override public void onState() { if (visible) ev("state", stateJson()); }
@@ -115,7 +119,7 @@ public final class MainActivity extends Activity implements LocationListener, Se
     private String stateJson() {
         TrackService s = TrackService.me;
         if (s == null) return "{\"rec\":false,\"pending\":" + TrackService.pending(this) + "}";
-        return s.nav.state(System.currentTimeMillis());
+        return s.nav.state(s.now());
     }
 
     // ---------- ciclo de vida ----------
@@ -123,6 +127,7 @@ public final class MainActivity extends Activity implements LocationListener, Se
         super.onResume();
         visible = true;
         TrackService.listener = this;
+        if (TrackService.me != null) TrackService.me.again();
         sensors(true);
         if (watching) watch(true);
         ev("resume", stateJson());
@@ -206,8 +211,10 @@ public final class MainActivity extends Activity implements LocationListener, Se
     private void take(Intent i) {
         if (i == null) return;
         Uri u = null;
+        try {
         if (Intent.ACTION_VIEW.equals(i.getAction())) u = i.getData();
         else if (Intent.ACTION_SEND.equals(i.getAction())) u = (Uri) i.getParcelableExtra(Intent.EXTRA_STREAM);
+        } catch (RuntimeException e) { u = null; }
         if (u != null && "content".equals(u.getScheme()) && (i.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) readUri(u);
         setIntent(new Intent());
     }
@@ -222,23 +229,23 @@ public final class MainActivity extends Activity implements LocationListener, Se
             String name = "";
             try {
                 Cursor c = getContentResolver().query(u, new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null);
-                if (c != null) { if (c.moveToFirst()) name = String.valueOf(c.getString(0)); c.close(); }
+                if (c != null) { if (c.moveToFirst() && c.getString(0) != null) name = c.getString(0); c.close(); }
             } catch (RuntimeException e) { name = ""; }
             String t;
             try {
                 InputStream in = getContentResolver().openInputStream(u);
                 byte[] b = in == null ? new byte[0] : Util.bytes(in);
-                t = b.length > (40 << 20) ? "" : new String(b, "UTF-8");
-            } catch (Exception e) { t = ""; }
-            final String n = name, x = t;
-            h.post(new Runnable() { public void run() { inName = n; inText = x; flushIn(); } });
+                t = "{\"name\":" + Util.js(name) + ",\"text\":" + Util.js(new String(b, "UTF-8")) + "}";
+            } catch (Exception e) { t = "{}"; } catch (OutOfMemoryError e) { t = "{}"; }
+            final String x = t;
+            h.post(new Runnable() { public void run() { inText = x; flushIn(); } });
         } });
     }
 
-    private void flushIn() { if (ready && inText != null) { ev("file", "{\"name\":" + Util.js(inName) + ",\"text\":" + Util.js(inText) + "}"); inText = null; } }
+    private void flushIn() { if (ready && inText != null) { if (!ev("file", inText)) ev("file", "{}"); inText = null; } }
 
     private void open(String u) {
-        try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(u)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (ActivityNotFoundException e) { ev("toast", Util.js("No hay ninguna app para abrir esto")); }
+        try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(u)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (RuntimeException e) { ev("toast", Util.js("No hay ninguna app para abrir esto")); }
     }
 
     // ---------- lo que la interfaz puede pedir ----------
@@ -269,9 +276,11 @@ public final class MainActivity extends Activity implements LocationListener, Se
                     st = c.getResponseCode();
                     InputStream in = st < 400 ? c.getInputStream() : c.getErrorStream();
                     if (in != null) t = new String(Util.bytes(in), "UTF-8");
-                } catch (IOException e) { st = 0; t = String.valueOf(e.getMessage()); }
+                } catch (Exception e) { st = 0; t = String.valueOf(e.getMessage()); } catch (OutOfMemoryError e) { st = 0; t = "sin memoria"; }
                 finally { if (c != null) c.disconnect(); }
-                ev("http", "{\"id\":" + Util.js(id) + ",\"st\":" + st + ",\"t\":" + Util.js(t) + "}");
+                boolean ok = false;
+                try { ok = ev("http", "{\"id\":" + Util.js(id) + ",\"st\":" + st + ",\"t\":" + Util.js(t) + "}"); } catch (OutOfMemoryError e) { t = ""; }
+                if (!ok) ev("http", "{\"id\":" + Util.js(id) + ",\"st\":0,\"t\":\"\"}");
             } });
         }
 
@@ -288,7 +297,7 @@ public final class MainActivity extends Activity implements LocationListener, Se
             h.post(new Runnable() { public void run() {
                 Intent i = new Intent(which.equals("gps") ? Settings.ACTION_LOCATION_SOURCE_SETTINGS : which.equals("bat") ? "android.settings.IGNORE_BATTERY_OPTIMIZATION_SETTINGS" : Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
                 if (which.equals("app")) i.setData(Uri.fromParts("package", getPackageName(), null));
-                try { startActivity(i); } catch (ActivityNotFoundException e) { startActivity(new Intent(Settings.ACTION_SETTINGS)); }
+                try { startActivity(i); } catch (RuntimeException e) { try { startActivity(new Intent(Settings.ACTION_SETTINGS)); } catch (RuntimeException x) { ev("toast", Util.js("Abre los ajustes del móvil a mano")); } }
             } });
         }
         @JavascriptInterface public void watch(final boolean on) { h.post(new Runnable() { public void run() { MainActivity.this.watch(on); } }); }
@@ -312,20 +321,28 @@ public final class MainActivity extends Activity implements LocationListener, Se
         private String onMain(final Callable<String> c) {
             FutureTask<String> t = new FutureTask<String>(c);
             h.post(t);
-            try { return t.get(8, TimeUnit.SECONDS); } catch (Exception e) { return null; }
+            try { return t.get(8, TimeUnit.SECONDS); } catch (Exception e) { t.cancel(false); return null; }
         }
         @JavascriptInterface public String state() { return onMain(new Callable<String>() { public String call() { return stateJson(); } }); }
         @JavascriptInterface public String head() { return Util.read(TrackService.headFile(MainActivity.this)); }
         @JavascriptInterface public String track(final int from) { return onMain(new Callable<String>() { public String call() { return TrackService.me == null ? "[]" : TrackService.me.nav.track(from); } }); }
         /** Para el GPS y devuelve el resultado. Los datos en bruto se borran solo cuando la interfaz confirma con discard(). */
         @JavascriptInterface public String stop() {
+            if (TrackService.me == null) return saved();
             return onMain(new Callable<String>() { public String call() {
                 TrackService s = TrackService.me;
-                if (s == null) return null;
-                String r = "{\"state\":" + s.nav.state(System.currentTimeMillis()) + ",\"track\":" + s.nav.track(0) + "}";
+                if (s == null) return saved();
+                String r = "{\"state\":" + s.nav.state(s.now()) + ",\"track\":" + s.nav.track(0) + "}";
                 s.finish();
                 return r;
             } });
+        }
+        /** Ruta a medias: se rehace con lo que hay en disco, sin encender el GPS y con la hora del último punto */
+        private String saved() {
+            if (!TrackService.pending(MainActivity.this)) return null;
+            JSONObject h; try { h = new JSONObject(String.valueOf(head())); } catch (Exception e) { h = new JSONObject(); }
+            Nav n = TrackService.rebuild(MainActivity.this, h);
+            return "{\"state\":" + n.state(n.ft) + ",\"track\":" + n.track(0) + "}";
         }
         @JavascriptInterface public void discard() { if (TrackService.me == null) TrackService.clear(MainActivity.this); }
 
@@ -336,6 +353,8 @@ public final class MainActivity extends Activity implements LocationListener, Se
         }
         @JavascriptInterface public void tilesCancel() { tiles.cancel = true; }
         @JavascriptInterface public void tilesClear() { tiles.clear(); }
+        /** ¿Hay mapas guardados de verdad? La copia de Android trae los ajustes a un móvil nuevo, pero no los mapas. */
+        @JavascriptInterface public boolean kept() { String[] l = new File(getFilesDir(), "tiles").list(); if (l != null) for (String s : l) if (!s.startsWith("v.txt")) return true; return false; }
         @JavascriptInterface public double tilesBytes() { return tiles.bytes(); }
 
         @JavascriptInterface public void share(String name, String mime, String text) {
@@ -343,14 +362,16 @@ public final class MainActivity extends Activity implements LocationListener, Se
             File[] old = d.listFiles();
             if (old != null) for (File x : old) x.delete();
             String n = name.replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]", " ").trim();
-            try { if (!Util.write(new File(d, n), text.getBytes("UTF-8"))) return; } catch (UnsupportedEncodingException e) { return; }
+            int dot = n.lastIndexOf('.');
+            if (dot > 60) { int k = Character.isHighSurrogate(n.charAt(59)) ? 59 : 60; n = n.substring(0, k).trim() + n.substring(dot); }
+            try { if (!Util.write(new File(d, n), text.getBytes("UTF-8"))) { ev("toast", Util.js("No se ha podido preparar el archivo. ¿Queda espacio en el móvil?")); return; } } catch (UnsupportedEncodingException e) { return; }
             final Uri u = new Uri.Builder().scheme("content").authority(getPackageName() + ".share").appendPath(n).build();
             final Intent i = new Intent(Intent.ACTION_SEND).setType(mime).putExtra(Intent.EXTRA_STREAM, u).putExtra(Intent.EXTRA_SUBJECT, n).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
             i.setClipData(ClipData.newRawUri(n, u));
             h.post(new Runnable() { public void run() { startActivity(Intent.createChooser(i, "Compartir")); } });
         }
-        @JavascriptInterface public void shareText(final String t) { h.post(new Runnable() { public void run() { startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, t), "Enviar")); } }); }
-        @JavascriptInterface public void open(final String u) { if (u.startsWith("https://") || u.startsWith("geo:") || u.startsWith("tel:")) h.post(new Runnable() { public void run() { MainActivity.this.open(u); } }); }
+        @JavascriptInterface public void shareText(final String t) { h.post(new Runnable() { public void run() { try { startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, t), "Enviar")); } catch (RuntimeException e) { ev("toast", Util.js("No se ha podido enviar")); } } }); }
+        @JavascriptInterface public void open(final String u) { if (u.startsWith("https://") || u.startsWith("http://") || u.startsWith("geo:") || u.startsWith("tel:")) h.post(new Runnable() { public void run() { MainActivity.this.open(u); } }); }
         @JavascriptInterface public void pick() {
             h.post(new Runnable() { public void run() {
                 try { startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), 7); }

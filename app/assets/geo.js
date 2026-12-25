@@ -51,7 +51,10 @@ function turnKind(t, br) { const a = Math.abs(t);
 function cues(p, juncs, reversed) {
   const c = cumul(p), L = c[c.length - 1]; let o = [];
   if (juncs) { for (const j of juncs) { const inn = reversed ? (j.o + 180) % 360 : j.i, ou = reversed ? (j.i + 180) % 360 : j.o, d = reversed ? L - j.d : j.d;
-      const k = turnKind(norm(ou - inn), j.b.map(b => norm(b - inn))); o.push({ d, k, n: reversed ? '' : j.n }); } o.sort((a, b) => a.d - b.d); }
+      const k = turnKind(norm(ou - inn), j.b.map(b => norm(b - inn))); o.push({ d, k, n: reversed ? '' : j.n }); }
+    // ramal de ida y vuelta (un mirador, una ermita): hay que avisar de la media vuelta aunque no haya cruce
+    for (let i = 1; i < c.length - 1; i++) { const d = c[i]; if (d < 50 || d > L - 50 || dist(at(p, c, d - 20), at(p, c, d)) < 12 || [15, 30, 50].some(w => dist(at(p, c, d - w), at(p, c, d + w)) > 7)) continue; if (!o.some(x => x.k !== 'S' && Math.abs(x.d - d) < 45)) o.push({ d, k: 'U', n: '' }); }
+    o.sort((a, b) => a.d - b.d); }
   else { for (let d = 25; d < L - 25; d += 8) { const q = at(p, c, d), t = norm(bearing(q, at(p, c, d + 22)) - bearing(at(p, c, d - 22), q)); if (Math.abs(t) > 48) { const last = o[o.length - 1]; if (last && d - last.d < 45) { if (Math.abs(t) > Math.abs(last.t)) { last.d = d; last.t = t; last.k = turnKind(t, []); } } else o.push({ d, t, k: turnKind(t, []) }); } } }
   // la vuelta de un "ida y vuelta" no es un cruce; los giros pegados se juntan
   const r = [];
@@ -78,22 +81,26 @@ function stitch(lines, q) { const L = lines.filter(l => l.length > 1).map(l => (
 function split(p, key) { const o = {}; let k = null, l = null; for (let i = 1; i < p.length; i++) { const a = p[i - 1], b = p[i], n = key((a[0] + b[0]) / 2, (a[1] + b[1]) / 2); if (n !== k) { k = n; l = [a]; (o[k] = o[k] || []).push(l); } l.push(b); } return o; }
 function merc(q) { return [(2 * Math.atan(Math.exp(q[1] / 6378137)) - Math.PI / 2) / K, q[0] / 6378137 / K]; }
 function fromWMT(d) { const ws = []; (function f(m) { for (const s of m || []) { if (s.geometry) ws.push(s); else f(s.ways || s.main || s.forward); } })(d.route && d.route.main);
-  const p = [], mix = [0, 0, 0, 0]; let gap = 0; for (const w of ws) { mix[way(w.tags || {})] += w.length || 0; let g = w.geometry.coordinates.map(merc); if (p.length) { const e = p[p.length - 1], a = dist(e, g[0]), b = dist(e, g[g.length - 1]); if (a > 1 && b < a) g.reverse(); const x = Math.min(a, b); if (x > gap) gap = x; if (x < 1) g.shift(); } for (const q of g) p.push(q); }
+  const p = [], mix = [0, 0, 0, 0]; let gap = 0, nw = 0; for (const w of ws) { mix[way(w.tags || {})] += w.length || 0; let g = w.geometry.coordinates.map(merc); if (nw++ === 1) { const m = q => Math.min(dist(q, g[0]), dist(q, g[g.length - 1])); if (m(p[0]) < m(p[p.length - 1]) - 1) p.reverse(); } if (p.length) { const e = p[p.length - 1], a = dist(e, g[0]), b = dist(e, g[g.length - 1]); if (a > 1 && b < a) g.reverse(); const x = Math.min(a, b); if (x > gap) gap = x; if (x < 1) g.shift(); } for (const q of g) p.push(q); }
   return { p, gap: Math.round(gap), sf: pct(mix) }; }
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[m]); }
 function toGPX(name, pts, pois) { // pts: [lat,lon,ele?,ms?]
-  return '<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Vereda" xmlns="http://www.topografix.com/GPX/1/1">\n<metadata><name>' + esc(name) + '</name></metadata>\n' +
-    (pois || []).map(q => `<wpt lat="${q.lat}" lon="${q.lon}"><name>${esc(q.n)}</name></wpt>\n`).join('') + '<trk><name>' + esc(name) + '</name><trkseg>\n' +
-    pts.map(q => q === null ? '</trkseg><trkseg>' : `<trkpt lat="${q[0].toFixed(6)}" lon="${q[1].toFixed(6)}">${q[2] != null ? '<ele>' + (+q[2]).toFixed(1) + '</ele>' : ''}${q[3] ? '<time>' + new Date(q[3]).toISOString() + '</time>' : ''}</trkpt>`).join('\n') + '\n</trkseg></trk>\n</gpx>\n'; }
-function parseTrack(text, P) { const x = new P().parseFromString(text.replace(/^\uFEFF/, ''), 'text/xml'), all = t => Array.from(x.getElementsByTagNameNS ? x.getElementsByTagNameNS('*', t) : x.getElementsByTagName(t));
+  return '<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Vereda" xmlns="http://www.topografix.com/GPX/1/1">\n<metadata><name>' + (name = String(name || '').replace(/[\x00-\x1f]+/g, ' '), esc(name)) + '</name></metadata>\n' +
+    (pois || []).map(q => `<wpt lat="${q.lat}" lon="${q.lon}"><name>${esc(String(q.n || '').replace(/[\x00-\x1f]+/g, ' '))}</name></wpt>\n`).join('') + '<trk><name>' + esc(name) + '</name><trkseg>\n' +
+    pts.map(q => q === null ? '</trkseg><trkseg>' : `<trkpt lat="${q[0].toFixed(6)}" lon="${q[1].toFixed(6)}">${q[2] ? '<ele>' + (+q[2]).toFixed(1) + '</ele>' : ''}${q[3] ? '<time>' + new Date(q[3]).toISOString() + '</time>' : ''}</trkpt>`).join('\n') + '\n</trkseg></trk>\n</gpx>\n'; }
+function parseTrack(text, P) { const x = new P().parseFromString(text.trim(), 'text/xml'), all = t => Array.from(x.getElementsByTagNameNS ? x.getElementsByTagNameNS('*', t) : x.getElementsByTagName(t));
   const kid = (e, t) => { for (const c of Array.from(e.childNodes)) if (c.localName === t || c.nodeName === t) return c.textContent.trim(); return ''; };
   let pts = all('trkpt'); if (!pts.length) pts = all('rtept');
-  let p = pts.map(e => { const z = parseFloat(kid(e, 'ele')); return [+e.getAttribute('lat'), +e.getAttribute('lon'), isFinite(z) ? z : null]; });
-  if (!p.length) { let best = []; for (const e of all('coordinates')) { const q = e.textContent.trim().split(/\s+/).map(s => s.split(',').map(Number)).filter(a => a.length > 1 && isFinite(a[0]) && isFinite(a[1])).map(a => [a[1], a[0], isFinite(a[2]) && a[2] ? a[2] : null]); if (q.length > best.length) best = q; } if (best.length > 1) p = best; }
-  if (!p.length) { p = all('coord').map(e => [parseFloat(kid(e, 'x')), parseFloat(kid(e, 'y')), null]); }
+  const num = s => parseFloat(String(s).replace(',', '.')), pt = e => { const z = num(kid(e, 'ele')); return [num(e.getAttribute('lat')), num(e.getAttribute('lon')), isFinite(z) ? z : null]; };
+  // varios recorridos en un archivo: se unen si uno empieza donde acaba el otro; si no, se coge el más largo
+  let more = false; const join = l => { l = l.map(a => a.filter(q => isFinite(q[0]) && isFinite(q[1]))).filter(a => a.length > 1); if (!l.some((a, i) => i && dist(l[i - 1][l[i - 1].length - 1], a[0]) > 300)) return [].concat(...l); more = true; return l.reduce((a, b) => cumul(b).pop() > cumul(a).pop() ? b : a); };
+  const tk = all('trk'); let p = tk.length > 1 && pts[0] && pts[0].localName === 'trkpt' ? join(tk.map(t => Array.from(t.getElementsByTagNameNS('*', 'trkpt')).map(pt))) : pts.map(pt);
+  if (!p.length) { const best = []; for (const e of all('coordinates')) { const q = e.textContent.trim().split(/\s+/).map(s => s.split(',').map(Number)).filter(a => a.length > 1 && isFinite(a[0]) && isFinite(a[1])).map(a => [a[1], a[0], isFinite(a[2]) && a[2] ? a[2] : null]); best.push(q); } p = join(best); }
+  if (!p.length) p = all('coord').map(e => e.textContent.trim().split(/\s+/).map(Number)).map(a => [a[1], a[0], a[2] || null]); // KML gx:Track
+  if (!p.length) p = all('Trackpoint').map(e => { const g = t => { const x = e.getElementsByTagNameNS('*', t)[0]; return x ? parseFloat(x.textContent) : NaN; }; return [g('LatitudeDegrees'), g('LongitudeDegrees'), g('AltitudeMeters') || null]; }); // TCX
   p = p.filter(q => isFinite(q[0]) && isFinite(q[1]) && Math.abs(q[0]) <= 90 && Math.abs(q[1]) <= 180);
-  const w = all('wpt').map(e => ({ n: kid(e, 'name') || 'Punto', lat: +e.getAttribute('lat'), lon: +e.getAttribute('lon'), t: 'wpt' }));
-  const trk = all('trk')[0] || all('rte')[0] || all('metadata')[0] || all('Placemark')[0]; return { name: trk ? kid(trk, 'name') : '', p, w }; }
+  const w = all('wpt').map(e => ({ n: kid(e, 'name') || 'Punto', lat: +e.getAttribute('lat'), lon: +e.getAttribute('lon'), t: 'wpt' })).filter(q => isFinite(q.lat) && isFinite(q.lon) && Math.abs(q.lat) <= 90);
+  const trk = all('trk')[0] || all('rte')[0] || all('metadata')[0] || all('Placemark').find(e => ['LineString', 'Track'].some(t => e.getElementsByTagNameNS('*', t).length)) || all('Placemark')[0] || all('Course')[0]; return { name: trk ? kid(trk, 'name') || kid(trk, 'Name') : '', p, w, more, bad: all('parsererror').length > 0 }; }
 // teselas que cubren la ruta
 function tileXY(q, z) { const n = 2 ** z, s = Math.sin(q[0] * K); return [(q[1] + 180) / 360 * n, (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n]; }
 const LEV = { v: [[6, 0], [7, 0], [8, 0], [9, 0], [10, 6000], [11, 6000], [12, 4000], [13, 2000], [14, 1200]], d: [[6, 0], [7, 0], [8, 0], [9, 0], [10, 0], [11, 4000], [12, 3000]], x: [[11, 4000], [12, 3000], [13, 1500], [14, 900], [15, 500], [16, 350], [17, 130]] };

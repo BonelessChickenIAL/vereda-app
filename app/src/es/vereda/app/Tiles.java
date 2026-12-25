@@ -15,6 +15,7 @@ final class Tiles {
     private final File keep, cache;
     volatile boolean cancel;
     volatile boolean busy;
+    private volatile long slow;
 
     Tiles(Context c) { keep = new File(c.getFilesDir(), "tiles"); cache = new File(c.getCacheDir(), "tiles"); }
 
@@ -57,7 +58,7 @@ final class Tiles {
         try {
             if (h.getResponseCode() != 200) throw new IOException("HTTP " + h.getResponseCode());
             byte[] b = Util.bytes(h.getInputStream());
-            boolean ok = kind == 'v' || kind == 'j' ? b.length == 0 || b[0] != '<' : b.length > 40 && ((b[0] & 255) == 0xFF && (b[1] & 255) == 0xD8 || (b[0] & 255) == 0x89 && b[1] == 'P' || b[0] == 'R' && b[1] == 'I');
+            boolean ok = kind == 'v' ? b.length == 0 || b[0] == 0x1A : kind == 'j' ? b.length > 0 && b[0] == '{' : b.length > 40 && ((b[0] & 255) == 0xFF && (b[1] & 255) == 0xD8 || (b[0] & 255) == 0x89 && b[1] == 'P' || b[0] == 'R' && b[1] == 'I');
             if (!ok) throw new IOException("no es imagen");
             return b;
         } finally { h.disconnect(); }
@@ -71,11 +72,13 @@ final class Tiles {
         try { z = Integer.parseInt(p[1]); x = Integer.parseInt(p[2]); y = Integer.parseInt(p[3]); } catch (NumberFormatException e) { return null; }
         byte[] b = local(p[0], z, x, y);
         if (b != null) return b;
+        long at = System.currentTimeMillis();
         try {
+            if (at >= slow && at < slow + 6000) throw new IOException("sin cobertura");
             b = fetch(url(p[0], z, x, y), 5000, p[0].charAt(0));
             Util.write(new File(cache, path), b);
             return b;
-        } catch (IOException e) { return p[0].length() == 1 ? null : parent(p[0], z, x, y); }
+        } catch (Exception e) { if (System.currentTimeMillis() - at > 3000) slow = System.currentTimeMillis(); return p[0].length() == 1 ? null : parent(p[0], z, x, y); }
     }
 
     private byte[] local(String l, int z, int x, int y) {

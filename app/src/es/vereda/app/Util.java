@@ -5,12 +5,14 @@ import java.io.*;
 final class Util {
     private Util() {}
 
-    static byte[] bytes(InputStream in) throws IOException {
+    static byte[] bytes(InputStream in) throws IOException { return bytes(in, 40 << 20); }
+
+    static byte[] bytes(InputStream in, int max) throws IOException {
         try {
             ByteArrayOutputStream o = new ByteArrayOutputStream();
             byte[] b = new byte[16384];
             int n;
-            while ((n = in.read(b)) > 0) o.write(b, 0, n);
+            while ((n = in.read(b)) > 0) { if (o.size() + n > max) throw new IOException("demasiado grande"); o.write(b, 0, n); }
             return o.toByteArray();
         } finally { in.close(); }
     }

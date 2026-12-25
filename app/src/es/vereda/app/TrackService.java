@@ -35,14 +35,17 @@ public final class TrackService extends Service implements LocationListener {
     static File logFile(Context c) { return new File(c.getFilesDir(), "rec/fixes.csv"); }
     static boolean pending(Context c) { return headFile(c).exists(); }
 
-    static void clear(Context c) { headFile(c).delete(); logFile(c).delete(); }
+    static void clear(Context c) { headFile(c).delete(); logFile(c).delete(); ((NotificationManager) c.getSystemService(NOTIFICATION_SERVICE)).cancel(1); }
 
     @Override public IBinder onBind(Intent i) { return null; }
 
     @Override public int onStartCommand(Intent i, int f, int id) {
         try {
-            startForeground(1, note("Buscando señal GPS…"));
+            startForeground(1, note(text()));
         } catch (RuntimeException e) { // Android no deja arrancar el GPS desde segundo plano: se recupera al abrir la app
+            if (me != null) return START_STICKY;
+            if (listener != null) listener.onState();
+            else if (pending(this)) try { head.put("name", "La grabación se ha parado"); ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).notify(1, note("Toca aquí para continuarla. Lo andado está guardado.")); } catch (Exception x) { /* sin permiso de avisos */ }
             stopSelf(); return START_NOT_STICKY;
         }
         if (me != null) { lastNote = 0; changed(); return START_STICKY; }
@@ -58,19 +61,31 @@ public final class TrackService extends Service implements LocationListener {
         try { lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1500, 0, this, Looper.getMainLooper()); }
         catch (SecurityException e) { say("!Falta el permiso de ubicación."); }
         catch (IllegalArgumentException e) { say("!Este móvil no tiene GPS."); }
+        voice();
+        tick();
+        changed();
+        return START_STICKY;
+    }
+
+    /** Al volver a la app: Android vuelve a dar acceso al GPS con la pantalla apagada si el servicio se había rearrancado solo. */
+    void again() { try { startForeground(1, note(text())); } catch (RuntimeException e) { /* sigue como estaba */ } }
+
+    private volatile String ut;
+    private String late;
+
+    private void voice() {
+        ttsReady = false;
         tts = new TextToSpeech(this, new TextToSpeech.OnInitListener() { public void onInit(int s) {
             if (s != TextToSpeech.SUCCESS || tts == null) return;
             int r = tts.setLanguage(new Locale("es", "ES"));
             ttsReady = r != TextToSpeech.LANG_MISSING_DATA && r != TextToSpeech.LANG_NOT_SUPPORTED;
             tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
                 public void onStart(String u) {}
-                public void onDone(String u) { quiet(); }
-                public void onError(String u) { quiet(); }
+                public void onDone(String u) { if (u.equals(ut)) quiet(); }
+                public void onError(String u) { if (u.equals(ut)) quiet(); }
             });
+            if (late != null) { String s1 = late; late = null; if (ttsReady) speak(s1, false); }
         } });
-        tick();
-        changed();
-        return START_STICKY;
     }
 
     private final AudioManager.OnAudioFocusChangeListener focus = new AudioManager.OnAudioFocusChangeListener() { public void onAudioFocusChange(int c) {} };
@@ -79,11 +94,17 @@ public final class TrackService extends Service implements LocationListener {
 
     private void load() {
         try { head = new JSONObject(String.valueOf(Util.read(headFile(this)))); } catch (Exception e) { head = new JSONObject(); }
-        nav = new Nav();
+        nav = rebuild(this, head);
+    }
+
+    /** Rehace lo andado con lo que hay en disco */
+    static Nav rebuild(Context c, JSONObject head) {
+        Nav nav = new Nav();
         try { nav.setRoute(head.optString("pts"), head.optString("cues")); } catch (RuntimeException e) { nav = new Nav(); }
-        String s = Util.read(logFile(this));
+        String s = Util.read(logFile(c));
         if (s != null) for (String l : s.split("\n")) replay(nav, l);
         nav.say.clear();
+        return nav;
     }
 
     static void replay(Nav nav, String l) {
@@ -101,7 +122,7 @@ public final class TrackService extends Service implements LocationListener {
     private void put(String l) { if (log != null) try { log.write(l + "\n"); log.flush(); } catch (IOException e) { /* disco lleno: se sigue en memoria */ } }
 
     @Override public void onLocationChanged(Location l) {
-        long t = System.currentTimeMillis();
+        long t = now();
         double alt = l.hasAltitude() ? l.getAltitude() : Double.NaN, acc = l.hasAccuracy() ? l.getAccuracy() : 30;
         double brg = l.hasBearing() ? l.getBearing() : -1, spd = l.hasSpeed() ? l.getSpeed() : 0;
         put(String.format(Locale.US, "F,%d,%.7f,%.7f,%s,%.1f,%.2f,%.1f", t, l.getLatitude(), l.getLongitude(), Double.isNaN(alt) ? "NaN" : String.format(Locale.US, "%.1f", alt), acc, spd, brg));
@@ -111,8 +132,12 @@ public final class TrackService extends Service implements LocationListener {
         changed();
     }
 
-    void pause() { long t = System.currentTimeMillis(); put("P," + t); nav.pause(t); changed(); }
-    void resume() { long t = System.currentTimeMillis(); put("R," + t); nav.resume(t); changed(); }
+    // reloj que no se mueve aunque se cambie la hora del móvil
+    private final long base = System.currentTimeMillis() - SystemClock.elapsedRealtime();
+    long now() { return base + SystemClock.elapsedRealtime(); }
+
+    void pause() { long t = now(); put("P," + t); nav.pause(t); changed(); }
+    void resume() { long t = now(); put("R," + t); nav.resume(t); changed(); }
 
     void say(String s) {
         boolean hard = s.startsWith("!");
@@ -121,10 +146,15 @@ public final class TrackService extends Service implements LocationListener {
             Vibrator v = (Vibrator) getSystemService(VIBRATOR_SERVICE);
             if (v != null) v.vibrate(hard ? new long[]{0, 500, 200, 500, 200, 500} : new long[]{0, 250}, -1);
         }
-        if (head.optBoolean("voice", true) && ttsReady) {
+        if (head.optBoolean("voice", true) && ttsReady) speak(s, true);
+    }
+
+    private void speak(String s, boolean again) {
+            ut = "v" + System.nanoTime();
             ((AudioManager) getSystemService(AUDIO_SERVICE)).requestAudioFocus(focus, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK);
-            tts.speak(s, TextToSpeech.QUEUE_ADD, null, "v" + System.nanoTime());
-        }
+            if (tts.speak(s, TextToSpeech.QUEUE_ADD, null, ut) == TextToSpeech.SUCCESS) return;
+            quiet();
+            if (again) { late = s; tts.shutdown(); voice(); }
     }
 
     void option(String k, boolean v) { try { head.put(k, v); Util.write(headFile(this), head.toString().getBytes("UTF-8")); } catch (Exception e) { /* no crítico */ } }
@@ -133,13 +163,17 @@ public final class TrackService extends Service implements LocationListener {
         long n = SystemClock.elapsedRealtime();
         if (n - lastNote > 5000) {
             lastNote = n;
+            ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).notify(1, note(text()));
+        }
+        if (listener != null) listener.onState();
+    }
+
+    private String text() {
             String s = nav.ft == 0 ? "Buscando señal GPS…" : Nav.km(nav.dist) + " andados";
             if (nav.paused) s = "En pausa · " + s;
             else if (nav.off) s = "Fuera de la ruta · el camino está a " + Nav.meters(nav.offDist);
-            else if (nav.hasRoute() && nav.joined) s += " · faltan " + Nav.km(nav.total() - nav.along);
-            ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).notify(1, note(s));
-        }
-        if (listener != null) listener.onState();
+            else if (nav.hasRoute() && nav.joined) s += " · faltan " + Nav.km(nav.left());
+            return s;
     }
 
     private void tick() { h.postDelayed(new Runnable() { public void run() { if (me == TrackService.this) { changed(); tick(); } } }, 5000); }
@@ -155,7 +189,7 @@ public final class TrackService extends Service implements LocationListener {
         Intent i = new Intent(this, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         String name = head.optString("name", "");
         return b.setSmallIcon(R.drawable.ic_note).setContentTitle(name.length() == 0 ? "Vereda está grabando" : name).setContentText(text)
-            .setOngoing(true).setShowWhen(false).setColor(0xFF12513A)
+            .setOngoing(true).setAutoCancel(true).setShowWhen(false).setColor(0xFF12513A)
             .setContentIntent(PendingIntent.getActivity(this, 0, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE)).build();
     }
 
@@ -167,7 +201,7 @@ public final class TrackService extends Service implements LocationListener {
         h.removeCallbacksAndMessages(null);
         try { if (lm != null) lm.removeUpdates(this); } catch (SecurityException e) { /* sin permiso ya */ }
         if (wl != null && wl.isHeld()) wl.release();
-        if (tts != null) { tts.shutdown(); tts = null; ttsReady = false; }
+        if (tts != null) { quiet(); tts.shutdown(); tts = null; ttsReady = false; }
         if (log != null) try { log.close(); } catch (IOException e) { /* ya estaba volcado */ }
     }
 
