@@ -34,7 +34,7 @@ public final class MainActivity extends Activity implements LocationListener, Se
     private boolean watching, visible, ready;
     private long lastHead;
     private static boolean hooked;
-    private String inText;
+    private String inText, inMedia;
 
     // ---------- arranque ----------
     @Override protected void onCreate(Bundle b) {
@@ -97,6 +97,10 @@ public final class MainActivity extends Activity implements LocationListener, Se
             hd.put("Cache-Control", "no-store");
             if (b == null) return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", hd, new ByteArrayInputStream(new byte[0]));
             return new WebResourceResponse(p.startsWith("/t/v/") ? "application/x-protobuf" : p.startsWith("/t/d/") ? "image/webp" : b.length > 0 && b[0] == (byte) 0x89 ? "image/png" : "image/jpeg", null, 200, "OK", hd, new ByteArrayInputStream(b));
+        }
+        if (p.startsWith("/m/")) {
+            boolean s = p.startsWith("/m/s/"); String n = p.substring(s ? 5 : 3); File f = s ? Media.small(this, n) : Media.file(this, n);
+            try { return new WebResourceResponse("image/jpeg", null, 200, "OK", hd, new FileInputStream(f)); } catch (Exception e) { return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", hd, new ByteArrayInputStream(new byte[0])); }
         }
         try {
             String m = p.endsWith(".html") ? "text/html" : p.endsWith(".js") ? "application/javascript" : p.endsWith(".css") ? "text/css" : p.endsWith(".json") ? "application/json" : p.endsWith(".woff2") ? "font/woff2" : "application/octet-stream";
@@ -222,6 +226,28 @@ public final class MainActivity extends Activity implements LocationListener, Se
     @Override protected void onActivityResult(int q, int r, Intent d) {
         super.onActivityResult(q, r, d);
         if (q == 7 && r == RESULT_OK && d != null && d.getData() != null) readUri(d.getData());
+        if (q == 8 || q == 9) shot(q == 9, r == RESULT_OK, d == null ? null : d.getData());
+    }
+
+    // ---------- cámara ----------
+    private void shoot(boolean video) {
+        File f = Media.cam(this, video);
+        f.getParentFile().mkdirs(); f.delete();
+        if (f.getParentFile().getUsableSpace() < (video ? 300L : 30L) << 20) { ev("media", "{}"); ev("toast", Util.js("Queda muy poco espacio en el móvil")); return; }
+        Uri u = Media.uri(this, "cam", f.getName());
+        Intent i = new Intent(video ? "android.media.action.VIDEO_CAPTURE" : "android.media.action.IMAGE_CAPTURE").putExtra("output", u).addFlags(Media.RW);
+        if (video) i.putExtra("android.intent.extra.durationLimit", 30).putExtra("android.intent.extra.videoQuality", 1);
+        i.setClipData(ClipData.newRawUri("", u));
+        try { startActivityForResult(i, video ? 9 : 8); } catch (RuntimeException e) { ev("media", "{}"); ev("toast", Util.js("No se ha podido abrir la cámara")); }
+    }
+
+    private void shot(final boolean video, final boolean ok, final Uri other) {
+        final Context c = getApplicationContext();
+        new Thread(new Runnable() { public void run() {
+            final String n = ok ? Media.take(c, video, other) : null;
+            if (!ok) Media.cam(c, video).delete();
+            h.post(new Runnable() { public void run() { inMedia = n != null ? "{\"n\":" + Util.js(n) + "}" : ok ? "{\"err\":1}" : "{}"; flushIn(); } });
+        } }).start();
     }
 
     private void readUri(final Uri u) {
@@ -242,7 +268,7 @@ public final class MainActivity extends Activity implements LocationListener, Se
         } });
     }
 
-    private void flushIn() { if (ready && inText != null) { if (!ev("file", inText)) ev("file", "{}"); inText = null; } }
+    private void flushIn() { if (ready && inMedia != null) { ev("media", inMedia); inMedia = null; } if (ready && inText != null) { if (!ev("file", inText)) ev("file", "{}"); inText = null; } }
 
     private void open(String u) {
         try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(u)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); } catch (RuntimeException e) { ev("toast", Util.js("No hay ninguna app para abrir esto")); }
@@ -377,6 +403,19 @@ public final class MainActivity extends Activity implements LocationListener, Se
                 try { startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), 7); }
                 catch (ActivityNotFoundException e) { ev("toast", Util.js("No se puede abrir el selector de archivos")); }
             } });
+        }
+        @JavascriptInterface public void shoot(final boolean video) { h.post(new Runnable() { public void run() { MainActivity.this.shoot(video); } }); }
+        @JavascriptInterface public String mediaGet(String n) { return Media.b64(MainActivity.this, n); }
+        @JavascriptInterface public boolean mediaPut(String n, String b64) { return Media.put(MainActivity.this, n, b64); }
+        @JavascriptInterface public void mediaClean(final String keep) { net.execute(new Runnable() { public void run() { Media.clean(MainActivity.this, keep); } }); }
+        /** Enseña un vídeo con el reproductor del móvil, o manda una foto o un vídeo a otra app */
+        @JavascriptInterface public void media(final String n, final boolean send) {
+            final File f = Media.file(MainActivity.this, n);
+            if (f == null || !f.exists()) { ev("toast", Util.js("Ya no está en este móvil")); return; }
+            final Uri u = Media.uri(MainActivity.this, "m", n); final String t = n.endsWith(".mp4") ? "video/mp4" : "image/jpeg";
+            final Intent i = send ? new Intent(Intent.ACTION_SEND).setType(t).putExtra(Intent.EXTRA_STREAM, u) : new Intent(Intent.ACTION_VIEW).setDataAndType(u, t);
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION).setClipData(ClipData.newRawUri("", u));
+            h.post(new Runnable() { public void run() { try { startActivity(send ? Intent.createChooser(i, "Enviar") : i); } catch (RuntimeException e) { ev("toast", Util.js(send ? "No se ha podido enviar" : "No hay ninguna app para ver vídeos")); } } });
         }
         @JavascriptInterface public void awake(final boolean on) { h.post(new Runnable() { public void run() { if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); } }); }
         @JavascriptInterface public String crash() { File c = new File(getFilesDir(), "crash.txt"); String s = Util.read(c); c.delete(); return s; }

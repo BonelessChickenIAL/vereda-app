@@ -1,0 +1,36 @@
+# Cambios
+
+El APK de cada versión está en [descargas/versiones](descargas/versiones). Todas llevan la misma firma, así que cada una se instala encima de la anterior sin perder datos.
+
+## 1.7 · 27 de diciembre de 2026
+- Fotos y vídeos en las notas.
+- El buscador sugiere sitios y rutas mientras escribes.
+- Más opciones al crear una ruta: circular o ida y vuelta, poco asfalto, pocas cuestas, miradores, agua, castillos y merenderos.
+- Las rutas a tu medida salen arriba y van apareciendo según se encuentran.
+- Mapa a pantalla completa en la ficha de una ruta.
+
+## 1.6 · 27 de diciembre de 2026
+- Entre dos puntos ya no pide kilómetros.
+
+## 1.5 · 26 de diciembre de 2026
+- «Proponme una ruta» desde una salida, hasta un destino o entre los dos.
+
+## 1.4 · 25 de diciembre de 2026
+- Revisión completa: más de 200 arreglos en guiado, grabación, notas, copias de seguridad y mapa.
+
+## 1.3 · 24 de diciembre de 2026
+- GR y Caminos de largo recorrido.
+- Rutas oficiales y populares por separado.
+
+## 1.2 · 24 de diciembre de 2026
+- Compartir rutas y salidas con sus notas.
+- Grupo con los kilómetros de cada uno.
+- Rutas de toda España en el mapa.
+
+## 1.1 · 23 de diciembre de 2026
+- Mapa nuevo con relieve y sendas.
+- Buscador de sitios, filtros, miradores y aparcamientos.
+- Notas y comentarios.
+
+## 1.0 · 23 de diciembre de 2026
+- Primera versión: rutas, guiado e historial. De esta solo se conserva el APK, no el código.

@@ -10,12 +10,18 @@ import android.provider.OpenableColumns;
 import java.io.File;
 import java.io.FileNotFoundException;
 
-/** Solo da acceso de lectura a los ficheros que el usuario decide compartir (carpeta share). */
+/** Da acceso a lo que el usuario decide compartir (share), a las fotos y vídeos que enseña (m) y, para escribir, solo al hueco donde la cámara deja su foto (cam). */
 public final class ShareProvider extends ContentProvider {
     @Override public boolean onCreate() { return true; }
-    private File file(Uri u) { return new File(new File(getContext().getCacheDir(), "share"), new File(String.valueOf(u.getLastPathSegment())).getName()); }
-    @Override public String getType(Uri u) { return u.toString().endsWith(".gpx") ? "application/gpx+xml" : "application/octet-stream"; }
-    @Override public ParcelFileDescriptor openFile(Uri u, String m) throws FileNotFoundException { return ParcelFileDescriptor.open(file(u), ParcelFileDescriptor.MODE_READ_ONLY); }
+    private static boolean at(Uri u, String d) { return u.getPathSegments().size() == 2 && d.equals(u.getPathSegments().get(0)); }
+    private File file(Uri u) {
+        String n = String.valueOf(u.getLastPathSegment());
+        if (at(u, "cam")) return Media.cam(getContext(), n.endsWith(".mp4"));
+        if (at(u, "m")) { File f = Media.file(getContext(), n); return f == null ? new File(getContext().getCacheDir(), "nada") : f; }
+        return new File(new File(getContext().getCacheDir(), "share"), new File(n).getName());
+    }
+    @Override public String getType(Uri u) { String s = u.toString(); return s.endsWith(".jpg") ? "image/jpeg" : s.endsWith(".mp4") ? "video/mp4" : s.endsWith(".gpx") ? "application/gpx+xml" : "application/octet-stream"; }
+    @Override public ParcelFileDescriptor openFile(Uri u, String m) throws FileNotFoundException { return ParcelFileDescriptor.open(file(u), at(u, "cam") ? ParcelFileDescriptor.parseMode(m) : ParcelFileDescriptor.MODE_READ_ONLY); }
     @Override public Cursor query(Uri u, String[] p, String s, String[] a, String o) {
         String[] cols = p != null ? p : new String[]{OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE};
         Object[] v = new Object[cols.length];
