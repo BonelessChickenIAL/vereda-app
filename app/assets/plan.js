@@ -82,12 +82,13 @@ function paved(p) { let r = 0, u = 0, L = 0; for (let i = 1; i < p.length; i++) 
 
 /* ---- motor ---- */
 async function propose(ask, io) {
-  const W = clamp(+ask.km > 0 ? +ask.km : 8, 1, 60) * 1000, seed = ask.seed | 0, pts = (ask.pts || []).filter(t => t && isFinite(t[2]) && isFinite(t[3]));
+  let W = clamp(+ask.km > 0 ? +ask.km : 8, 1, 60) * 1000; const seed = ask.seed | 0, pts = (ask.pts || []).filter(t => t && isFinite(t[2]) && isFinite(t[3]));
   const ok2 = q => Array.isArray(q) && isFinite(q[0]) && isFinite(q[1]) ? [+q[0], +q[1]] : null;
   let S = ok2(ask.start), E = ok2(ask.end); const out = (items, note, err) => ({ items, note: note || '', err: err || '' });
   if (!S && !E) return out([], 'Marca una salida o un destino.', 'nopath');
   if (S && E && G.dist(S, E) < 150) E = null; // inicio y final juntos: es una vuelta
-  const notes = [], both = !!(S && E), only = !S, rnd = random(hash([S, E, W].join('|')) + Math.imul(seed, 7919));
+  if (S && E && !(+ask.km > 0)) W = clamp(2.6 * G.dist(S, E), 1000, 90000); // entre dos puntos la distancia la ponen ellos
+  const notes = [], both = !!(S && E), free = both && !(+ask.km > 0), only = !S, rnd = random(hash([S, E, W].join('|')) + Math.imul(seed, 7919));
   const stop = () => { try { return !!(io.cancelled && io.cancelled()); } catch (x) { return false; } }, say = t => { try { if (io.progress) io.progress(t); } catch (x) {} };
   // el móvil no se queda parado: cada pocos milisegundos de cálculo se suelta la pantalla
   let t0 = Date.now(); const rest = async () => { if (Date.now() - t0 < SLICE) return; await new Promise(r => setTimeout(r, 0)); t0 = Date.now(); };
@@ -234,7 +235,7 @@ async function propose(ask, io) {
     say('Buscando el camino entre los dos puntos…'); const d = G.dist(S, E), A = anchors[0], wide = W > 3.2 * d; let alt = null, dir = null;
     const run = opt => route([S, E], opt); [dir, alt] = await two(wide ? [() => run()] : [() => run(), () => run({ alt: 1 })]); if (!dir) dir = alt; for (let i = 0; !dir && !dead() && i < 3; i++) dir = await run(i ? { alt: i } : undefined);
     if (stop() || !dir) return fail(); if (G.dist(E, end(dir[0])) > 3000) return out([], '', 'nopath');
-    const go = dir[0]; D = len(go); T = Math.max(W, 2.1 * D); f = clamp(D / d, 1.05, 2); snapNote(S, go[0], 'de la salida'); snapNote(E, end(go), 'del destino'); A.at = net.node(go[0]); eNode = net.node(end(go)); marks.add(A.at); marks.add(eNode); one = measure({ p: go }, T);
+    const go = dir[0]; D = len(go); T = free ? 2.3 * D : Math.max(W, 2.1 * D); f = clamp(D / d, 1.05, 2); snapNote(S, go[0], 'de la salida'); snapNote(E, end(go), 'del destino'); A.at = net.node(go[0]); eNode = net.node(end(go)); marks.add(A.at); marks.add(eNode); one = measure({ p: go }, T);
     // evitar toda la ida, o solo su parte central
     const block = max => { const c = G.cumul(go), g = Math.max(120, D / (max + 1)), o = []; for (let x = g; x < D - 100 && o.length < max; x += g) { const q = G.at(go, c, x); if (G.dist(q, S) > 140 && G.dist(q, E) > 140) o.push([+q[0].toFixed(6), +q[1].toFixed(6), 35]); } return o; }, no = [null, block(6), block(9).filter((q, i, a) => i >= a.length * .3 && i < a.length * .72)], turn = rnd() < .5 ? 1 : -1;
     for (const [side, av] of [[turn, 1], [-turn, 1], [0, 1], [turn, 2], [-turn, 2], [turn, 0], [-turn, 0]]) if (side || !wide) jobs.push({ A, side, av, run: async () => { const a = Math.max((T - D) / f * (seed ? .85 + rnd() * .3 : 1), d * 1.08), m = side ? arc(E, S, a, side, a > d * 1.9 ? 2 : 1).map(q => snapPoi(q, a * .12)) : [], w = [{ q: E, e: 1 }, ...m, { q: S, a: A }], L = await route(w.map(x => x.q), av && no[av].length ? { avoid: no[av] } : undefined); return L && (() => note(w, L)); } });
@@ -264,9 +265,9 @@ async function propose(ask, io) {
   if (both) { const items = [item(one, 'oneway')]; let far = false;
     if (!res.length) { await weave(2); res = pool.filter(c => c.over <= .45 && c.err <= 1).slice(0, 1); far = true; } // no de la medida pedida, pero es otra vuelta
     if (stop()) return out([]); for (const c of res) items.push(item(c, 'loop'));
-    if (items.length > 1 && far && res[0].err > .3 && 2.1 * D < W) items.push(item(there(one.p, '', '', T), 'outback'));
+    if (items.length > 1 && far && res[0].err > .3 && (free || 2.1 * D < W)) items.push(item(there(one.p, '', '', T), 'outback'));
     if (items.length < 2) { items.push(item(there(one.p, '', '', T), 'outback')); notes.push('No hemos encontrado otro camino para volver: la vuelta es por el mismo.'); }
-    apart2(items); const r = items.slice(1); if (D > W * 1.15) notes.push('Solo la ida ya son ' + num(D / 1000) + ' km, más de lo que pedías.'); else if (2.1 * D < W && r[0].kind === 'loop' && Math.abs(r[0].km * 1000 / W - 1) > .25) notes.push('No hemos encontrado una vuelta de ' + num(W / 1000) + ' km; ' + 'esto es lo más parecido.'); else if (r.every(x => x.km * 1000 > W * 1.25)) notes.push('Ir y volver sale más largo de lo que pedías.'); else if (r.every(x => x.km * 1000 < W * .75)) notes.push(r[0].kind === 'loop' ? 'La vuelta sale más corta de lo que pedías.' : 'Ir y volver sale más corto de lo que pedías.');
+    apart2(items); const r = items.slice(1); if (free) { /* no se pidió ninguna distancia */ } else if (D > W * 1.15) notes.push('Solo la ida ya son ' + num(D / 1000) + ' km, más de lo que pedías.'); else if (2.1 * D < W && r[0].kind === 'loop' && Math.abs(r[0].km * 1000 / W - 1) > .25) notes.push('No hemos encontrado una vuelta de ' + num(W / 1000) + ' km; ' + 'esto es lo más parecido.'); else if (r.every(x => x.km * 1000 > W * 1.25)) notes.push('Ir y volver sale más largo de lo que pedías.'); else if (r.every(x => x.km * 1000 < W * .75)) notes.push(r[0].kind === 'loop' ? 'La vuelta sale más corta de lo que pedías.' : 'Ir y volver sale más corto de lo que pedías.');
     lost(); return out(items, notes.join(' ')); }
 
   /* ---- solo inicio, o solo final ---- */
