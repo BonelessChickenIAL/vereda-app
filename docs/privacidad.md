@@ -12,6 +12,7 @@ Vereda no tiene servidor propio, cuentas, anuncios ni estadísticas de uso. Tus 
 | BRouter, OSRM | Los puntos que marcas al crear una ruta |
 | Photon | Lo que escribes en el buscador |
 | Open-Meteo | Puntos de la ruta, para saber la altura |
+| GitHub | Una consulta al día para saber si hay versión nueva, y la descarga si la aceptas. Se apaga en Ajustes |
 | Google Maps | El destino, solo si pulsas «Cómo llegar» |
 
 Como cualquier web, esos servicios ven tu dirección de internet. No reciben tu nombre ni tu historial.

@@ -4,7 +4,7 @@ No hace falta Android Studio. En Ubuntu:
 
 ```bash
 sudo apt install aapt apksigner zipalign dalvik-exchange libandroid-23-java android-framework-res default-jdk-headless zip
-VC=9 VN=1.8 bash app/build.sh
+VC=10 VN=1.9 bash app/build.sh
 ```
 
 Sale en `app/out/Vereda.apk`. `VC` tiene que subir en cada versión.
@@ -20,7 +20,9 @@ Sale en `app/out/Vereda.apk`. `VC` tiene que subir en cada versión.
 | `licencias/` | Las licencias de las piezas de otros |
 | `descargas/` | Los APK |
 
-`app/assets/routes.json` y `pts.json` permiten llevar rutas y sitios de serie. Aquí van vacíos.
+`app/assets/routes.json`, `pts.json` y `zona.json` permiten llevar rutas, sitios y una zona de serie. Aquí van vacíos.
+
+`descargas/version.json` es lo que mira la app para saber si hay versión nueva: número, huella SHA-256 del APK y novedades.
 
 ## Piezas
 
@@ -34,6 +36,7 @@ Sale en `app/out/Vereda.apk`. `VC` tiene que subir en cada versión.
 | `Nav.java` | Sabe por dónde vas y decide cada aviso |
 | `MainActivity.java` | Permisos, internet y archivos |
 | `Tiles.java` | Descarga y guarda el mapa |
+| `Update.java` | Descarga y comprueba las versiones nuevas |
 | `Media.java`, `ShareProvider.java` | Fotos, vídeos y archivos compartidos |
 
 ## Qué está probado

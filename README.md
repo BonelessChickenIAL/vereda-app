@@ -12,13 +12,15 @@ Pesa menos de 1 MB y funciona desde Android 8. Sin cuentas, sin anuncios y sin c
 
 ## Descargar
 
-1. Baja **[Vereda.apk](https://github.com/BonelessChickenIAL/vereda-app/raw/main/descargas/Vereda.apk)** (versión 1.7).
+1. Baja **[Vereda.apk](https://github.com/BonelessChickenIAL/vereda-app/raw/main/descargas/Vereda.apk)** (versión 1.8).
 2. Ábrelo en el móvil y acepta instalar apps de ese origen.
 3. Sigue la [guía de instalación](docs/instalar.md).
 
+Las siguientes no hay que venir a buscarlas: desde la 1.8, la app avisa cuando hay una versión nueva y se actualiza con un botón.
+
 ¿Buscas una versión anterior? Están todas en [descargas/versiones](descargas/versiones).
 
-<sub>SHA-256 de la 1.7: `ba57e6fc50aae69dfc60dc0fe45d46d6930e4436b09c4f7b4e8c8be0a9af27f6`</sub>
+<sub>SHA-256 de la 1.8: `68a7306488b3bd9abe87c9f3c68ff2fe41af3f36134e22b18375a47a7d131ba1`</sub>
 
 ## Qué hace
 

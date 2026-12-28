@@ -15,6 +15,11 @@
 
 ## Actualizar
 
-Instala la versión nueva encima de la que tienes: no se borra nada. **No desinstales la app**, porque eso sí borra tus datos. Tampoco deja volver a una versión anterior sin desinstalar.
+1. Cuando hay una versión nueva, sale un aviso arriba en «Rutas». También puedes mirarlo en Ajustes → «Buscar actualización».
+2. Toca **Actualizar**. La app la descarga de este proyecto y comprueba que ha llegado bien.
+3. La primera vez, Android pide que des permiso a Vereda para instalar apps. Actívalo y vuelve atrás.
+4. Confirma la instalación. Tus rutas, notas, fotos e historial se quedan como están.
 
-Vereda no se actualiza sola. Mira aquí de vez en cuando si hay versión nueva.
+¿Tienes la 1.7 o una anterior? Esas no avisan: instala la 1.8 a mano, encima de la que tienes.
+
+**No desinstales la app**, porque eso sí borra tus datos. Android tampoco deja volver a una versión anterior sin desinstalar.

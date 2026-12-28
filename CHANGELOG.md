@@ -2,6 +2,10 @@
 
 El APK de cada versión está en [descargas/versiones](descargas/versiones). Todas llevan la misma firma, así que cada una se instala encima de la anterior sin perder datos.
 
+## 1.8 · 28 de diciembre de 2026
+- La app avisa cuando hay una versión nueva y se actualiza con un botón, sin perder nada.
+- En Ajustes, «Buscar actualización» y un interruptor para apagar los avisos.
+
 ## 1.7 · 27 de diciembre de 2026
 - Fotos y vídeos en las notas.
 - El buscador sugiere sitios y rutas mientras escribes.

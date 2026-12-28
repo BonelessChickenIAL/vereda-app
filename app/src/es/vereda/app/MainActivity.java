@@ -31,7 +31,7 @@ public final class MainActivity extends Activity implements LocationListener, Se
     private final ExecutorService net = Executors.newFixedThreadPool(4);
     private LocationManager lm;
     private SensorManager sm;
-    private boolean watching, visible, ready;
+    private boolean watching, visible, ready, wantUp;
     private long lastHead;
     private static boolean hooked;
     private String inText, inMedia;
@@ -48,13 +48,14 @@ public final class MainActivity extends Activity implements LocationListener, Se
             } catch (Throwable x) { /* sin memoria para el informe */ } finally { if (old != null) old.uncaughtException(t, e); }
         } }); }
         tiles = new Tiles(this);
-        net.execute(new Runnable() { public void run() { tiles.trim(); } });
+        net.execute(new Runnable() { public void run() { tiles.trim(); Update.clean(MainActivity.this); } });
         lm = (LocationManager) getSystemService(LOCATION_SERVICE);
         sm = (SensorManager) getSystemService(SENSOR_SERVICE);
         getWindow().setStatusBarColor(0xFF12513A);
         getWindow().setNavigationBarColor(0xFFFFFFFF);
         getWindow().getDecorView().setSystemUiVisibility(0x10); // iconos oscuros en la barra de navegación
         makeWeb();
+        wantUp = b != null && b.getBoolean("up"); // al dar el permiso de instalar, Android puede cerrar la app
         if (b == null) take(getIntent()); // si Android rehace la pantalla, ese archivo ya se importó
     }
 
@@ -135,6 +136,18 @@ public final class MainActivity extends Activity implements LocationListener, Se
         sensors(true);
         if (watching) watch(true);
         ev("resume", stateJson());
+        if (wantUp) { wantUp = false; if (Update.allowed(this)) install(); else ev("up", "{\"err\":\"Sin ese permiso, Android no deja instalar la versión nueva\"}"); }
+    }
+
+    @Override protected void onSaveInstanceState(Bundle b) { super.onSaveInstanceState(b); b.putBoolean("up", wantUp); }
+
+    /** Abre el instalador de Android; antes, si hace falta, el ajuste que se lo permite a Vereda */
+    private void install() {
+        if (TrackService.me != null) { ev("up", "{\"err\":\"Termina antes la ruta\"}"); return; }
+        try {
+            if (!Update.allowed(this)) { ev("up", "{\"ask\":1}"); startActivity(new Intent("android.settings.MANAGE_UNKNOWN_APP_SOURCES", Uri.fromParts("package", getPackageName(), null))); wantUp = true; return; }
+            startActivity(Update.install(this)); ev("up", "{\"go\":1}");
+        } catch (RuntimeException e) { ev("up", "{\"err\":\"No se ha podido abrir el instalador\"}"); }
     }
 
     @Override protected void onPause() {
@@ -418,6 +431,14 @@ public final class MainActivity extends Activity implements LocationListener, Se
             h.post(new Runnable() { public void run() { try { startActivity(send ? Intent.createChooser(i, "Enviar") : i); } catch (RuntimeException e) { ev("toast", Util.js(send ? "No se ha podido enviar" : "No hay ninguna app para ver vídeos")); } } });
         }
         @JavascriptInterface public void awake(final boolean on) { h.post(new Runnable() { public void run() { if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); } }); }
+        @JavascriptInterface public String version() { return "{\"vc\":" + Update.code(MainActivity.this) + ",\"v\":" + Util.js(Update.name(MainActivity.this)) + "}"; }
+        @JavascriptInterface public void update(final String v, final String sha) {
+            if (TrackService.me != null) { ev("up", "{\"err\":\"Termina antes la ruta\"}"); return; }
+            net.execute(new Runnable() { public void run() {
+                String r = Update.get(MainActivity.this, v, sha, new Update.Progress() { public void at(int k) { ev("up", "{\"p\":" + k + "}"); } });
+                if (r != null) ev("up", "{\"err\":" + Util.js(r) + "}"); else h.post(new Runnable() { public void run() { if (visible) install(); else ev("up", "{\"ok\":1}"); } });
+            } });
+        }
         @JavascriptInterface public String crash() { File c = new File(getFilesDir(), "crash.txt"); String s = Util.read(c); c.delete(); return s; }
     }
 }
