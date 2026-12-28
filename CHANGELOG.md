@@ -2,6 +2,11 @@
 
 El APK de cada versión está en [descargas/versiones](descargas/versiones). Todas llevan la misma firma, así que cada una se instala encima de la anterior sin perder datos.
 
+## 1.9 · 28 de diciembre de 2026
+- Modo oscuro para la app y el mapa. Sigue al móvil, o eliges claro u oscuro en Ajustes.
+- «El tiempo hoy» en cada ruta: temperatura, lluvia y viento por horas, con aviso de tormenta, lluvia o rachas fuertes.
+- Horas de luz que quedan, en directo mientras andas, con aviso si a ese paso llegas de noche.
+
 ## 1.8 · 28 de diciembre de 2026
 - La app avisa cuando hay una versión nueva y se actualiza con un botón, sin perder nada.
 - En Ajustes, «Buscar actualización» y un interruptor para apagar los avisos.

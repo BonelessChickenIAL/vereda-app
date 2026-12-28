@@ -12,7 +12,7 @@ Pesa menos de 1 MB y funciona desde Android 8. Sin cuentas, sin anuncios y sin c
 
 ## Descargar
 
-1. Baja **[Vereda.apk](https://github.com/BonelessChickenIAL/vereda-app/raw/main/descargas/Vereda.apk)** (versión 1.8).
+1. Baja **[Vereda.apk](https://github.com/BonelessChickenIAL/vereda-app/raw/main/descargas/Vereda.apk)** (versión 1.9).
 2. Ábrelo en el móvil y acepta instalar apps de ese origen.
 3. Sigue la [guía de instalación](docs/instalar.md).
 
@@ -20,7 +20,7 @@ Las siguientes no hay que venir a buscarlas: desde la 1.8, la app avisa cuando h
 
 ¿Buscas una versión anterior? Están todas en [descargas/versiones](descargas/versiones).
 
-<sub>SHA-256 de la 1.8: `68a7306488b3bd9abe87c9f3c68ff2fe41af3f36134e22b18375a47a7d131ba1`</sub>
+<sub>SHA-256 de la 1.9: `d3d31cde6942e20ca56b0bd919032448050251941682e7e6cd296114a80a016b`</sub>
 
 ## Qué hace
 
@@ -28,13 +28,20 @@ Las siguientes no hay que venir a buscarlas: desde la 1.8, la app avisa cuando h
 - **Te guía con voz y vibración:** avisa de los giros, de si te sales del camino y de si vas al revés, también con la pantalla apagada.
 - **«Proponme una ruta»:** le dices la salida, el destino o los dos y busca caminos a tu medida: circular o de ida y vuelta, con poco asfalto, con miradores…
 - **Mapa sin cobertura:** guarda la ruta entera antes de salir.
+- **El tiempo de hoy, hora a hora,** en el inicio de cada ruta.
+- **Horas de luz que te quedan** mientras andas, con aviso si vas a llegar de noche.
+- **Modo oscuro,** también en el mapa: sigue al móvil o lo eliges tú.
 - **Notas en el camino** con símbolos, fotos y vídeos.
 - **Historial y grupo:** kilómetros, tiempos y las salidas que hacéis juntos.
 - **Compartir** rutas y salidas con sus notas por WhatsApp. Abre y exporta GPX.
 
-| Crear una ruta | Notas | Historial |
+| El tiempo hoy | Modo oscuro | Historial |
 |---|---|---|
-| ![Propuestas de ruta](docs/img/crear4.png) | ![Añadir una nota](docs/img/nota.png) | ![Historial](docs/img/hist.png) |
+| ![El tiempo por horas](docs/img/tiempo.png) | ![Modo oscuro en ruta](docs/img/noche.png) | ![Historial](docs/img/hist.png) |
+
+| Crear una ruta | Notas | Mapa |
+|---|---|---|
+| ![Propuestas de ruta](docs/img/crear4.png) | ![Añadir una nota](docs/img/nota.png) | ![Mapa](docs/img/mapa.png) |
 
 *Las capturas usan una zona inventada: los pueblos, las rutas, las salidas y los nombres no existen.*
 

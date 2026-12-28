@@ -25,6 +25,6 @@ Las rutas, los caminos y los sitios que descarga la app son de los colaboradores
 | Overpass | Caminos, cruces y sitios de OpenStreetMap |
 | BRouter y OSRM | Calcular caminos |
 | Photon | Buscador de sitios |
-| Open-Meteo | Alturas |
+| Open-Meteo (CC BY 4.0) | Previsión del tiempo y alturas |
 
 Cada uno tiene sus condiciones y puede cambiar o dejar de funcionar. Son servicios gratuitos: si haces una versión propia para mucha gente, monta los tuyos.

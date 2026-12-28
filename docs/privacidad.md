@@ -11,7 +11,7 @@ Vereda no tiene servidor propio, cuentas, anuncios ni estadísticas de uso. Tus 
 | Overpass (3 servidores) | La zona de la ruta o del mapa |
 | BRouter, OSRM | Los puntos que marcas al crear una ruta |
 | Photon | Lo que escribes en el buscador |
-| Open-Meteo | Puntos de la ruta, para saber la altura |
+| Open-Meteo | Puntos de la ruta, para saber la altura y la previsión del tiempo |
 | GitHub | Una consulta al día para saber si hay versión nueva, y la descarga si la aceptas. Se apaga en Ajustes |
 | Google Maps | El destino, solo si pulsas «Cómo llegar» |
 

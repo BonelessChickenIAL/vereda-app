@@ -69,7 +69,18 @@ sym('h', 'hamlet', 'place', cls('hamlet', 'isolated_dwelling', 'neighbourhood', 
 sym('h', 'village', 'place', cls('village'), { 'text-font': F.s, 'text-size': li(9, 11.5, 14, 18), 'text-max-width': 7, 'symbol-sort-key': ['get', 'rank'] }, halo('#2B2E2A', 1.8), { minzoom: 9 });
 sym('h', 'town', 'place', cls('town', 'city'), { 'text-font': F.s, 'text-size': li(6, 12, 10, 16.5, 14, 25), 'text-max-width': 8, 'symbol-sort-key': ['get', 'rank'] }, halo('#1B1F1A', 2), { minzoom: 5 });
 
+// ---------- de noche ----------
+const NO = { '#EFF1E0': '#18201B', '#B9D9A3': '#1D3425', '#DCE5C1': '#222E20', '#DDEBCB': '#1F2D21', '#E3E9C6': '#262F20', '#F1ECD0': '#24271E', '#D3E6DC': '#1B302C', '#F3E7C6': '#35301F', '#E2DED5': '#2C2D2A', '#EFF6FA': '#2D3A40', '#F0E3DC': '#332A27', '#E6E3E6': '#2B2A2E', '#DDD7CC': '#2F2C27', '#F2EAD0': '#34301F', '#D3E0C8': '#22301F', '#BFDFBF': '#23402B', '#E9E4DB': '#2B2C29',
+  '#3F5A48': '#000000', '#FFFBE6': '#46574B', '#6F7F62': '#0A0F0C', '#A98A60': '#8C7550', '#9A7848': '#A88A5C', '#6DB3DB': '#3C82AB', '#A4D4EC': '#17405A', '#8FD0EE': '#1F5674', '#DACFC3': '#3B3833', '#C2B5A6': '#4B4740', '#C9C0B0': '#0E130F', '#C2B08C': '#0E130F', '#D0A24A': '#0E130F', '#C98436': '#0E130F', '#B9603B': '#0E130F',
+  '#FFFBEA': '#5E5D4E', '#FFE59A': '#7C6732', '#FFCE84': '#8C602B', '#F8A177': '#9C5236', '#94683A': '#D3A566', '#B5451F': '#FF9466', '#CFC5B8': '#57554C', '#8C7B94': '#9C8AA6' };
+const lite = h => { const c = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); return '#' + c.map(v => Math.round(214 + (v - Math.max(...c)) * .45).toString(16).padStart(2, '0')).join(''); };
+const tint = (id, k, v) => JSON.parse(JSON.stringify(v).replace(/"(#[0-9A-Fa-f]{6})([0-9A-Fa-f]{2})?"/g, (_, h) => '"' + (/halo/.test(k) ? '#101612E6' : /^text/.test(k) ? lite(h) : h === WHITE ? (/^b-rf/.test(id) ? '#4C544E' : '#0E1410') : NO[h] || h) + '"'));
+const isCol = k => /color/.test(k);
+
 window.BASE = {
+  // colores del mapa, de día o de noche: para empezar así o para cambiarlos con el mapa ya puesto
+  day(n) { return n ? L.map(l => l.paint ? { ...l, paint: Object.fromEntries(Object.entries(l.paint).map(([k, v]) => [k, isCol(k) ? tint(l.id, k, v) : v])) } : l) : L; },
+  paint(map, n) { for (const l of L) for (const k in l.paint || {}) if (isCol(k)) map.setPaintProperty(l.id, k, n ? tint(l.id, k, l.paint[k]) : l.paint[k]); },
   images, icoSVG, TYPE, ICO,
   sources: { v: { type: 'vector', tiles: ['vt://{z}/{x}/{y}'], minzoom: 0, maxzoom: 14 }, dem: { type: 'raster-dem', tiles: [dem.sharedDemProtocolUrl], encoding: 'terrarium', tileSize: 512, minzoom: 6, maxzoom: 12 }, cont: { type: 'vector', tiles: [dem.contourProtocolUrl({ thresholds: { 11: [50, 250], 12: [40, 200], 13: [20, 100], 14: [10, 50] }, elevationKey: 'ele', levelKey: 'level', contourLayer: 'contours', buffer: 1, overzoom: 1 })], minzoom: 11, maxzoom: 15 } },
   layers: L, demTiles: dem.sharedDemProtocolUrl,

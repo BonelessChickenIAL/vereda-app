@@ -1,10 +1,11 @@
 {
- "vc": 9,
- "v": "1.8",
- "sha": "68a7306488b3bd9abe87c9f3c68ff2fe41af3f36134e22b18375a47a7d131ba1",
+ "vc": 10,
+ "v": "1.9",
+ "sha": "d3d31cde6942e20ca56b0bd919032448050251941682e7e6cd296114a80a016b",
  "mb": 0.7,
  "n": [
-  "La app avisa cuando hay una versión nueva",
-  "Se actualiza con un botón, sin perder nada"
+  "Modo oscuro: sigue al móvil o lo eliges en Ajustes",
+  "El tiempo de hoy por horas en cada ruta",
+  "Horas de luz que te quedan mientras andas"
  ]
 }

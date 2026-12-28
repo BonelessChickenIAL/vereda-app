@@ -27,6 +27,16 @@ Muévete a cualquier zona de España y las rutas aparecen solas. Hay tres mapas:
 - Si te sales, te dice a cuántos metros está el camino y hacia qué lado.
 - Dale a **Pausa** si paras mucho rato o te mueves en coche.
 
+- Debajo de los kilómetros ves la luz que te queda y a qué hora se pone el sol. Si a ese paso llegas de noche, te avisa. Funciona sin cobertura.
+
+## El tiempo
+
+En la ficha de cada ruta, «El tiempo hoy» da la previsión por horas en el inicio: temperatura, probabilidad de lluvia y viento. La última que mires se queda guardada para verla sin cobertura.
+
+## Modo oscuro
+
+En Ajustes → «Aspecto»: como el móvil, claro u oscuro. Cambia también el mapa.
+
 ## Notas
 
 Hay 15 símbolos, y caben hasta 6 fotos o vídeos por nota. Los vídeos duran como mucho 30 segundos.

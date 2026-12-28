@@ -52,17 +52,26 @@ public final class MainActivity extends Activity implements LocationListener, Se
         lm = (LocationManager) getSystemService(LOCATION_SERVICE);
         sm = (SensorManager) getSystemService(SENSOR_SERVICE);
         getWindow().setStatusBarColor(0xFF12513A);
-        getWindow().setNavigationBarColor(0xFFFFFFFF);
-        getWindow().getDecorView().setSystemUiVisibility(0x10); // iconos oscuros en la barra de navegación
         makeWeb();
+        look();
         wantUp = b != null && b.getBoolean("up"); // al dar el permiso de instalar, Android puede cerrar la app
         if (b == null) take(getIntent()); // si Android rehace la pantalla, ese archivo ya se importó
     }
 
+    private boolean night() { return (getResources().getConfiguration().uiMode & 0x30) == 0x20; }
+    /** Barra de abajo y fondo según el aspecto elegido: auto (como el móvil), light o dark */
+    private void look() {
+        String m = getSharedPreferences("look", 0).getString("theme", "auto");
+        boolean d = "dark".equals(m) || (!"light".equals(m) && night());
+        getWindow().setNavigationBarColor(d ? 0xFF1A231D : 0xFFFFFFFF);
+        getWindow().getDecorView().setSystemUiVisibility(d ? 0 : 0x10); // 0x10: iconos oscuros en la barra de navegación
+        if (web != null) web.setBackgroundColor(d ? 0xFF0F1612 : 0xFFEEF2EE);
+    }
+    @Override public void onConfigurationChanged(android.content.res.Configuration c) { super.onConfigurationChanged(c); look(); ev("night", night() ? "true" : "false"); }
+
     private void makeWeb() {
         ready = false;
         web = new WebView(this);
-        web.setBackgroundColor(0xFFEEF2EE);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
@@ -431,6 +440,8 @@ public final class MainActivity extends Activity implements LocationListener, Se
             h.post(new Runnable() { public void run() { try { startActivity(send ? Intent.createChooser(i, "Enviar") : i); } catch (RuntimeException e) { ev("toast", Util.js(send ? "No se ha podido enviar" : "No hay ninguna app para ver vídeos")); } } });
         }
         @JavascriptInterface public void awake(final boolean on) { h.post(new Runnable() { public void run() { if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); } }); }
+        @JavascriptInterface public boolean night() { return MainActivity.this.night(); }
+        @JavascriptInterface public void theme(final String m) { getSharedPreferences("look", 0).edit().putString("theme", m).apply(); h.post(new Runnable() { public void run() { look(); } }); }
         @JavascriptInterface public String version() { return "{\"vc\":" + Update.code(MainActivity.this) + ",\"v\":" + Util.js(Update.name(MainActivity.this)) + "}"; }
         @JavascriptInterface public void update(final String v, final String sha) {
             if (TrackService.me != null) { ev("up", "{\"err\":\"Termina antes la ruta\"}"); return; }
