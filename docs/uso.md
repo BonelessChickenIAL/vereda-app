@@ -25,6 +25,7 @@ Muévete a cualquier zona de España y las rutas aparecen solas. Hay tres mapas:
 
 - Avisa unos 80 metros antes de cada giro y otra vez al llegar, con voz y vibración.
 - Si te sales, te dice a cuántos metros está el camino y hacia qué lado.
+- **Para darte la vuelta,** sube el panel y toca «Volver por donde he venido». Te guía hasta donde empezaste y cuenta como la misma salida. Si cambias de idea, ahí mismo puedes dejar de volver.
 - Dale a **Pausa** si paras mucho rato o te mueves en coche.
 
 - Debajo de los kilómetros ves la luz que te queda y a qué hora se pone el sol. Si a ese paso llegas de noche, te avisa. Funciona sin cobertura.

@@ -108,6 +108,30 @@ function corridor(p, layer) { const S = new Set(), c = cumul(p), L = c[c.length 
 // salida y puesta de sol del día de t, en milisegundos; dawn y dusk son el principio y el final de la claridad
 function sun(lat, lon, t) { const T = 2 * Math.PI, lw = -lon * K, d = t / 864e5 - 10957.5, ds = .0009 + lw / T + Math.round(d - .0009 - lw / T), M = K * (357.5291 + .98560028 * ds), l = M + K * (1.9148 * Math.sin(M) + .02 * Math.sin(2 * M) + .0003 * Math.sin(3 * M)) + K * 102.9372 + Math.PI, de = Math.asin(Math.sin(l) * Math.sin(K * 23.4397)), n = ds + .0053 * Math.sin(M) - .0069 * Math.sin(2 * l);
   const H = h => Math.acos(Math.max(-1, Math.min(1, (Math.sin(h * K) - Math.sin(lat * K) * Math.sin(de)) / (Math.cos(lat * K) * Math.cos(de))))) / T, ms = x => (x + 10957.5) * 864e5, a = H(-.833), b = H(-6); return { rise: ms(n - a), set: ms(n + a), dawn: ms(n - b), dusk: ms(n + b) }; }
-const api = { sun, dist, bearing, norm, cumul, at, sample, enc, dec, simplify, nearest, passes, junctions, cues, climb, minutes, effort, way, surf, env, fromWMT, merc, stitch, split, toGPX, parseTrack, corridor, tileXY, esc, TXT };
+// Volver por donde se ha venido: del rastro grabado (null = corte) al camino de regreso, sin repetir vueltas ni desvíos. r = ruta que se seguía ({p, j}): donde coincide se usa su trazado, que es más limpio
+function retrace(trk, here, r) {
+  const raw = []; let gap = 0, cut = false; for (const q of trk) { if (!q) { cut = true; continue; } if (cut && raw.length) gap = Math.max(gap, dist(raw[raw.length - 1], q)); cut = false; raw.push(q); }
+  if (!raw.length) return null; if (here && dist(raw[raw.length - 1], here) > 1) raw.push([here[0], here[1], raw[raw.length - 1][2]]);
+  const S = [raw[0]]; for (let i = 1; i < raw.length; i++) { const a = raw[i - 1], b = raw[i], n = Math.max(1, Math.ceil(dist(a, b) / 8)); for (let k = 1; k <= n; k++) S.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n, k * 2 > n ? b[2] : a[2]]); }
+  // desde aquí se salta siempre al punto más antiguo que esté al lado: así no se repiten bucles ni ramales
+  const cy = 111195 / 12, cx = cy * Math.cos(S[0][0] * K), M = new Map(), kk = (y, x) => y + ',' + x, cell = q => [Math.floor(q[0] * cy), Math.floor(q[1] * cx)];
+  S.forEach((q, i) => { const k = kk(...cell(q)), a = M.get(k); if (a) a.push(i); else M.set(k, [i]); });
+  let i = S.length - 1; const o = [S[i]]; while (i > 0) { let j = i - 1; const [y, x] = cell(S[i]); for (let u = -1; u < 2; u++) for (let v = -1; v < 2; v++) for (const k of M.get(kk(y + u, x + v)) || []) { if (k >= j) break; if (dist(S[k], S[i]) <= 12) { j = k; break; } } o.push(S[j]); i = j; }
+  let p = [], ra = []; const plain = a => { const m = simplify(a.map(q => [q[0], q[1]]), 5); ra.push([p.length ? p[p.length - 1] : m[0], m[m.length - 1]]); p.push(...m); };
+  if (r && r.p.length > 1) { const c = cumul(r.p), at0 = []; let m = null;
+    for (const q of o) { const w = passes(r.p, c, q, 18); let b = null; for (const z of w) if (!b || (m == null ? z.d < b.d : Math.abs(z.along - m) < Math.abs(b.along - m))) b = z; m = b && (m == null || Math.abs(b.along - m) <= 45) ? b.along : b ? w.reduce((a, z) => z.d < a.d ? z : a).along : null; at0.push(m); }
+    let k = 0, free = []; while (k < o.length) { let e = k; if (at0[k] != null) while (e + 1 < o.length && at0[e + 1] != null && Math.abs(at0[e + 1] - at0[e]) <= 45) e++;
+      const a = at0[k], b = at0[e], len = at0[k] == null ? 0 : cumul(o.slice(k, e + 1)).pop(), d = Math.abs(b - a);
+      if (e > k + 2 && d > 30 && Math.abs(len - d) < len * .35 + 30) { if (free.length) { plain(free); free = []; } const lo = Math.min(a, b), hi = Math.max(a, b), s = [at(r.p, c, lo), ...r.p.filter((_, i) => c[i] > lo + 1 && c[i] < hi - 1).map(q => [q[0], q[1]]), at(r.p, c, hi)]; p.push(...(a > b ? s.reverse() : s)); }
+      else free.push(...o.slice(k, e + 1)); k = e + 1; }
+    if (free.length) plain(free); } else plain(o);
+  p = p.filter((q, i) => !i || dist(q, p[i - 1]) > .5); if (p.length < 2) return null; const cp = cumul(p), L = cp[cp.length - 1];
+  let cu; if (r && r.j && r.j.length) { const c = cumul(r.p), js = []; for (const j of r.j) for (const ps of passes(p, cp, at(r.p, c, j.d), 10)) { const d = ps.along; if (d < 8 || d > L - 8) continue; const h = at(p, cp, d), bk = bearing(h, at(p, cp, d - 14)), fw = bearing(h, at(p, cp, d + 14)), br = [...j.b, j.o, (j.i + 180) % 360].filter(b => Math.abs(norm(b - bk)) >= 28 && Math.abs(norm(b - fw)) >= 28); if (br.length) js.push({ d: Math.round(d), i: Math.round((bk + 180) % 360), o: Math.round(fw), b: br, n: '' }); }
+    js.sort((a, b) => a.d - b.d); cu = cues(p, js.filter((j, i) => !i || j.d - js[i - 1].d > 3), false); cu.pop(); const fr = ra.map(z => z.map(q => nearest(p, cp, q).along)); cues(p, null, false).forEach(q => { if (q.k !== 'F' && fr.some(z => q.d > Math.min(...z) && q.d < Math.max(...z)) && !cu.some(x => Math.abs(x.d - q.d) < 45)) cu.push(q); }); cu.sort((a, b) => a.d - b.d); }
+  else { cu = cues(p, null, false); cu.pop(); }
+  cu.push({ d: Math.round(L), k: 'F', t: 'punto de salida' });
+  let el = o.map(q => q[2]).filter(z => z); if (el.length > 9) { const f = el.map((_, i) => { const w = el.slice(Math.max(0, i - 6), i + 7); return w.reduce((a, b) => a + b, 0) / w.length; }); el = Array.from({ length: 80 }, (_, i) => Math.round(f[Math.round(i * (f.length - 1) / 79)])); } else el = null;
+  return { p, ele: el, cues: cu, km: L / 1000, gap }; }
+const api = { retrace, sun, dist, bearing, norm, cumul, at, sample, enc, dec, simplify, nearest, passes, junctions, cues, climb, minutes, effort, way, surf, env, fromWMT, merc, stitch, split, toGPX, parseTrack, corridor, tileXY, esc, TXT };
 if (typeof module !== 'undefined') module.exports = api; root.G = api;
 })(typeof window !== 'undefined' ? window : globalThis);

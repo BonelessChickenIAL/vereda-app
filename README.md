@@ -12,7 +12,7 @@ Pesa menos de 1 MB y funciona desde Android 8. Sin cuentas, sin anuncios y sin c
 
 ## Descargar
 
-1. Baja **[Vereda.apk](https://github.com/BonelessChickenIAL/vereda-app/raw/main/descargas/Vereda.apk)** (versión 1.9).
+1. Baja **[Vereda.apk](https://github.com/BonelessChickenIAL/vereda-app/raw/main/descargas/Vereda.apk)** (versión 2.0).
 2. Ábrelo en el móvil y acepta instalar apps de ese origen.
 3. Sigue la [guía de instalación](docs/instalar.md).
 
@@ -20,12 +20,13 @@ Las siguientes no hay que venir a buscarlas: desde la 1.8, la app avisa cuando h
 
 ¿Buscas una versión anterior? Están todas en [descargas/versiones](descargas/versiones).
 
-<sub>SHA-256 de la 1.9: `d3d31cde6942e20ca56b0bd919032448050251941682e7e6cd296114a80a016b`</sub>
+<sub>SHA-256 de la 2.0: `fb92c436ed7ffc095765385c5f9cf5bea6a972478f051b1c2346eeb6a7e8e362`</sub>
 
 ## Qué hace
 
 - **Rutas de toda España en el mapa**, separando las oficiales de las populares. Dile por dónde quieres andar y descarga las de esa zona.
 - **Te guía con voz y vibración:** avisa de los giros, de si te sales del camino y de si vas al revés, también con la pantalla apagada.
+- **Volver por donde has venido:** si te das la vuelta, te guía hasta la salida por tu propio rastro, también sin cobertura.
 - **«Proponme una ruta»:** le dices la salida, el destino o los dos y busca caminos a tu medida: circular o de ida y vuelta, con poco asfalto, con miradores…
 - **Mapa sin cobertura:** guarda la ruta entera antes de salir.
 - **El tiempo de hoy, hora a hora,** en el inicio de cada ruta.

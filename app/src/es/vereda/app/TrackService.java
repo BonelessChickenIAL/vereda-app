@@ -102,9 +102,33 @@ public final class TrackService extends Service implements LocationListener {
         Nav nav = new Nav();
         try { nav.setRoute(head.optString("pts"), head.optString("cues")); } catch (RuntimeException e) { nav = new Nav(); }
         String s = Util.read(logFile(c));
-        if (s != null) for (String l : s.split("\n")) replay(nav, l);
+        if (s != null) for (String l : s.split("\n")) if (l.startsWith("B,")) swap(nav, head, l); else replay(nav, l);
         nav.say.clear();
         return nav;
+    }
+
+    /** B,hora,n: desde ahí se vuelve por el rastro n, o con -1 se sigue otra vez la ruta de antes */
+    private static void swap(Nav nav, JSONObject head, String l) {
+        try {
+            String[] p = l.split(",");
+            JSONObject b = p.length < 3 || p[2].equals("-1") ? null : head.optJSONObject("b" + p[2]);
+            nav.swap((b == null ? head : b).optString("pts"), (b == null ? head : b).optString("cues"), b != null);
+        } catch (RuntimeException e) { /* última línea a medias tras un corte */ }
+    }
+
+    /** json: {pts, cues, view} de la vuelta, o null para dejar de volver */
+    boolean back(String json) {
+        try {
+            int n = json == null ? -1 : head.optInt("bn", 0);
+            if (n >= 0) { head.put("b" + n, new JSONObject(json)); head.put("bn", n + 1); }
+            head.put("bk", n);
+            if (!Util.write(headFile(this), head.toString().getBytes("UTF-8"))) return false;
+            String l = "B," + now() + "," + n;
+            put(l); swap(nav, head, l);
+        } catch (Exception e) { return false; }
+        for (String s : new ArrayList<String>(nav.say)) say(s);
+        nav.say.clear(); lastNote = 0; changed();
+        return true;
     }
 
     static void replay(Nav nav, String l) {
@@ -172,7 +196,7 @@ public final class TrackService extends Service implements LocationListener {
             String s = nav.ft == 0 ? "Buscando señal GPS…" : Nav.km(nav.dist) + " andados";
             if (nav.paused) s = "En pausa · " + s;
             else if (nav.off) s = "Fuera de la ruta · el camino está a " + Nav.meters(nav.offDist);
-            else if (nav.hasRoute() && nav.joined) s += " · faltan " + Nav.km(nav.left());
+            else if (nav.hasRoute() && nav.joined) s += (nav.ret ? " · de vuelta, faltan " : " · faltan ") + Nav.km(nav.left());
             return s;
     }
 

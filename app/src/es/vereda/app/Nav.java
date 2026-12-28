@@ -76,6 +76,24 @@ public final class Nav {
         closed = dist(la[0], lo[0], la[n - 1], lo[n - 1]) < 60;
     }
 
+    boolean ret; // se vuelve por donde se ha venido
+
+    private void reset() {
+        la = new double[0]; lo = new double[0]; cum = new double[0]; cd = new int[0]; ck = new char[0]; ct = new String[0]; ann = new int[0];
+        joined = off = arrived = reverse = closed = lap = cut = back = ret = false;
+        along = maxAlong = minAlong = alongAt = from = sinceMatch = sinceMax = offDist = offSaidDist = 0;
+        offCount = revCount = way = 0; offSaid = revSaid = 0; prevFix = maxPos = null;
+    }
+
+    /** Cambia de ruta sin dejar de grabar: home = por el propio rastro hasta la salida, empezando aquí mismo; si no, la ruta de antes */
+    void swap(String p, String cues, boolean home) {
+        reset(); setRoute(p, cues);
+        if (!home || !hasRoute()) return;
+        ret = true; closed = false;
+        if (ft != 0) { joined = true; here(0, flat, flon); if (ref != null) mark(flat, flon); }
+        say.add("Te guío de vuelta por donde has venido. Quedan " + km(total()) + ".");
+    }
+
     boolean hasRoute() { return la.length > 1; }
     double total() { return hasRoute() ? cum[cum.length - 1] : 0; }
     /** metros que faltan */
@@ -261,7 +279,7 @@ public final class Nav {
             if (dd <= 16 && (ann[i] & 2) == 0) { ann[i] |= 3; if (voice) say.add("Ahora, " + ct[i] + "."); }
             else if (dd > 28 && dd <= 80 && (ann[i] & 1) == 0) { ann[i] |= 1; if (voice) say.add("En " + meters(dd) + ", " + ct[i] + "."); }
         }
-        if (from > 0 ? lap && left() < end + 20 : L - along < end && walked(L)) { arrived = true; say.add("!Has llegado al final de la ruta. Has andado " + km(dist) + "."); }
+        if (from > 0 ? lap && left() < end + 20 : L - along < end && walked(L)) { arrived = true; say.add((ret ? "!Ya estás donde empezaste. Has andado " : "!Has llegado al final de la ruta. Has andado ") + km(dist) + "."); }
     }
 
     /** Vuelve a empezar la cuenta de avance y retroceso desde aquí. */
@@ -337,7 +355,7 @@ public final class Nav {
         if (hasRoute()) {
             b.append(",\"route\":true,\"left\":").append(n(left())).append(",\"from\":").append(n(from)).append(",\"lap\":").append(lap).append(",\"total\":").append(n(total())).append(",\"joined\":").append(joined).append(",\"along\":").append(n(along))
                 .append(",\"off\":").append(off).append(",\"offDist\":").append(n(offDist)).append(",\"offBrg\":").append(n(offBrg))
-                .append(",\"toStart\":").append(n(toStart)).append(",\"reverse\":").append(reverse).append(",\"arrived\":").append(arrived);
+                .append(",\"toStart\":").append(n(toStart)).append(",\"reverse\":").append(reverse).append(",\"ret\":").append(ret).append(",\"arrived\":").append(arrived);
             int i = joined ? next() : -1;
             if (i >= 0) b.append(",\"cue\":{\"i\":").append(i).append(",\"d\":").append(n(cd[i] - along + (cd[i] < along - 6 ? total() : 0))).append(",\"k\":\"").append(ck[i]).append("\"}");
         }

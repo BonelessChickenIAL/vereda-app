@@ -372,6 +372,8 @@ public final class MainActivity extends Activity implements LocationListener, Se
             try { return t.get(8, TimeUnit.SECONDS); } catch (Exception e) { t.cancel(false); return null; }
         }
         @JavascriptInterface public String state() { return onMain(new Callable<String>() { public String call() { return stateJson(); } }); }
+        /** Volver por donde se ha venido, sin dejar de grabar; con null se deja */
+        @JavascriptInterface public boolean back(final String json) { return "1".equals(onMain(new Callable<String>() { public String call() { return TrackService.me != null && TrackService.me.back(json) ? "1" : "0"; } })); }
         @JavascriptInterface public String head() { return Util.read(TrackService.headFile(MainActivity.this)); }
         @JavascriptInterface public String track(final int from) { return onMain(new Callable<String>() { public String call() { return TrackService.me == null ? "[]" : TrackService.me.nav.track(from); } }); }
         /** Para el GPS y devuelve el resultado. Los datos en bruto se borran solo cuando la interfaz confirma con discard(). */

@@ -1,11 +1,9 @@
 {
- "vc": 10,
- "v": "1.9",
- "sha": "d3d31cde6942e20ca56b0bd919032448050251941682e7e6cd296114a80a016b",
+ "vc": 11,
+ "v": "2.0",
+ "sha": "fb92c436ed7ffc095765385c5f9cf5bea6a972478f051b1c2346eeb6a7e8e362",
  "mb": 0.7,
  "n": [
-  "Modo oscuro: sigue al móvil o lo eliges en Ajustes",
-  "El tiempo de hoy por horas en cada ruta",
-  "Horas de luz que te quedan mientras andas"
+  "Volver por donde has venido: con la ruta empezada, sube el panel y te guía hasta la salida"
  ]
 }
