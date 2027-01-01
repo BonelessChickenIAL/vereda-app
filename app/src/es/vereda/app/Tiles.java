@@ -42,6 +42,7 @@ final class Tiles {
             if (t == null) throw new IOException("sin mapa");
             return t.replace("{z}", "" + z).replace("{x}", "" + x).replace("{y}", "" + y);
         }
+        if (layer.equals("f")) return "https://vt-fedme.idee.es/vt.senderogr,vt.senderopr,vt.senderosl/" + z + "/" + x + "/" + y + ".pbf"; // senderos homologados, FEDME e IGN
         if (layer.equals("d")) return "https://tiles.mapterhorn.com/" + z + "/" + x + "/" + y + ".webp";
         String q = "&style=default&tilematrixset=GoogleMapsCompatible&Service=WMTS&Request=GetTile&Version=1.0.0&Format=image/jpeg&TileMatrix=" + z + "&TileCol=" + x + "&TileRow=" + y;
         if (layer.equals("mtn")) return "https://www.ign.es/wmts/mapa-raster?layer=MTN" + q;
@@ -49,16 +50,17 @@ final class Tiles {
         throw new IOException("capa desconocida");
     }
 
-    private static boolean ok(String layer) { return layer.equals("v") || layer.equals("d") || layer.equals("mtn") || layer.equals("sat"); }
+    private static boolean ok(String layer) { return layer.equals("v") || layer.equals("f") || layer.equals("d") || layer.equals("mtn") || layer.equals("sat"); }
 
     static byte[] fetch(String u, int timeout, char kind) throws IOException {
         HttpURLConnection h = (HttpURLConnection) new URL(u).openConnection();
         h.setConnectTimeout(timeout); h.setReadTimeout(timeout * 2);
         h.setRequestProperty("User-Agent", UA);
         try {
+            if (kind == 'f' && h.getResponseCode() == 204) return new byte[0];
             if (h.getResponseCode() != 200) throw new IOException("HTTP " + h.getResponseCode());
             byte[] b = Util.bytes(h.getInputStream());
-            boolean ok = kind == 'v' ? b.length == 0 || b[0] == 0x1A : kind == 'j' ? b.length > 0 && b[0] == '{' : b.length > 40 && ((b[0] & 255) == 0xFF && (b[1] & 255) == 0xD8 || (b[0] & 255) == 0x89 && b[1] == 'P' || b[0] == 'R' && b[1] == 'I');
+            boolean ok = kind == 'v' || kind == 'f' ? b.length == 0 || b[0] == 0x1A : kind == 'j' ? b.length > 0 && b[0] == '{' : b.length > 40 && ((b[0] & 255) == 0xFF && (b[1] & 255) == 0xD8 || (b[0] & 255) == 0x89 && b[1] == 'P' || b[0] == 'R' && b[1] == 'I');
             if (!ok) throw new IOException("no es imagen");
             return b;
         } finally { h.disconnect(); }
@@ -71,7 +73,13 @@ final class Tiles {
         int z, x, y;
         try { z = Integer.parseInt(p[1]); x = Integer.parseInt(p[2]); y = Integer.parseInt(p[3]); } catch (NumberFormatException e) { return null; }
         byte[] b = local(p[0], z, x, y);
-        if (b != null) return b;
+        boolean fe = p[0].equals("f");
+        if (b != null && !(fe && System.currentTimeMillis() - new File(cache, path).lastModified() > 60 * 86400000L)) return b;
+        if (fe) try { // otro servidor, más lento: sus fallos no cuentan para el mapa
+            byte[] n = fetch(url("f", z, x, y), 12000, 'f');
+            Util.write(new File(cache, path), n);
+            return n;
+        } catch (Exception e) { return b; }
         long at = System.currentTimeMillis();
         try {
             if (at >= slow && at < slow + 6000) throw new IOException("sin cobertura");

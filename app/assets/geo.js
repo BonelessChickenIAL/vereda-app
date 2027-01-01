@@ -132,6 +132,47 @@ function retrace(trk, here, r) {
   cu.push({ d: Math.round(L), k: 'F', t: 'punto de salida' });
   let el = o.map(q => q[2]).filter(z => z); if (el.length > 9) { const f = el.map((_, i) => { const w = el.slice(Math.max(0, i - 6), i + 7); return w.reduce((a, b) => a + b, 0) / w.length; }); el = Array.from({ length: 80 }, (_, i) => Math.round(f[Math.round(i * (f.length - 1) / 79)])); } else el = null;
   return { p, ele: el, cues: cu, km: L / 1000, gap }; }
-const api = { retrace, sun, dist, bearing, norm, cumul, at, sample, enc, dec, simplify, nearest, passes, junctions, cues, climb, minutes, effort, way, surf, env, fromWMT, merc, stitch, split, toGPX, parseTrack, corridor, tileXY, esc, TXT };
+// ---- teselas vectoriales (MVT) de líneas: [{ l: capa, p: propiedades, g: [[[lat, lon], …], …] }], cortadas justo en el borde de la tesela
+function mvt(buf, z, x, y) {
+  const b = buf instanceof Uint8Array ? buf : new Uint8Array(buf), dv = new DataView(b.buffer, b.byteOffset, b.byteLength), td = new TextDecoder(), out = []; let i = 0;
+  const vi = () => { let r = 0, m = 1, c; do { c = b[i++]; r += (c & 127) * m; m *= 128; } while (c > 127 && i < b.length + 1); return r; }, zz = n => n % 2 ? -(n + 1) / 2 : n / 2;
+  const each = (end, f) => { while (i < end) { const t = vi(), w = t & 7, k = t >>> 3; if (w === 2) { const n = vi(), e = i + n; if (e > b.length) throw new Error('tesela cortada'); f(k, w, e); i = e; } else { const s = i; f(k, w, 0); i = s; if (w === 0) vi(); else if (w === 5) i += 4; else if (w === 1) i += 8; else throw new Error('tesela rara'); } } };
+  const str = e => td.decode(b.subarray(i, e)), N = 2 ** z;
+  each(b.length, (k, w, e) => { if (k !== 3) return; let name = '', ext = 4096; const keys = [], vals = [], fe = [];
+    each(e, (k, w, e) => { if (k === 1) name = str(e); else if (k === 3) keys.push(str(e)); else if (k === 5) ext = vi(); else if (k === 2) fe.push([i, e]);
+      else if (k === 4) { let v = null; each(e, (k, w, e) => { v = k === 1 ? str(e) : k === 2 ? dv.getFloat32(i, true) : k === 3 ? dv.getFloat64(i, true) : k === 6 ? zz(vi()) : k === 7 ? !!vi() : vi(); }); vals.push(v); } });
+    const ll = q => [Math.atan(Math.sinh(Math.PI * (1 - 2 * (y + q[1] / ext) / N))) / K, (x + q[0] / ext) / N * 360 - 180];
+    for (const [s, e] of fe) { const p = {}, L = []; let ty = 0, id = 0; i = s;
+      each(e, (k, w, e) => { if (k === 1) id = vi(); else if (k === 3) ty = vi(); else if (k === 2) { while (i < e) { const a = vi(), c = vi(); p[keys[a]] = vals[c]; } } else if (k === 4) { let px = 0, py = 0, cur = null; while (i < e) { const c = vi(), op = c & 7; for (let n = c >>> 3; n > 0; n--) { if (op === 7) continue; px += zz(vi()); py += zz(vi()); if (op === 1) L.push(cur = [[px, py]]); else if (cur) cur.push([px, py]); } } } });
+      if (ty === 2) out.push({ l: name, id, p, g: L.flatMap(l => clip(l, ext)).map(l => Object.assign(l.map(ll), { a: l.a, z: l.z, t: x + '/' + y })) }); } });
+  return out; }
+function clip(l, E) { const o = []; let cur = null; for (let i = 1; i < l.length; i++) { const [ax, ay] = l[i - 1], dx = l[i][0] - ax, dy = l[i][1] - ay; let a = 0, z = 1, ok = true;
+    for (const [p, q] of [[-dx, ax], [dx, E - ax], [-dy, ay], [dy, E - ay]]) { if (!p) { if (q < 0) ok = false; } else { const r = q / p; if (p < 0) a = Math.max(a, r); else z = Math.min(z, r); } }
+    if (!ok || a > z || (a === z && (dx || dy))) { cur = null; continue; } const A = [ax + a * dx, ay + a * dy], B = [ax + z * dx, ay + z * dy]; if (!cur || a > 0) { o.push(cur = [A]); cur.a = a > 0 || i > 1; } cur.push(B); cur.z = z < 1; if (z < 1) cur = null; }
+  return o; }
+// une los trozos de una misma línea repartida en teselas: cada uno sigue donde acaba el anterior, en su sentido
+function weave(parts, tol = 20, st) { const w = weave0(parts, tol), p = w && w.p; if (!p || !st || dist(p[0], p[p.length - 1]) > 60 || dist(p[0], st) < 60) return w; // al recortar un circuito se pierde dónde empezaba
+  let k = 0; p.forEach((q, i) => { if (dist(q, st) < dist(p[k], st)) k = i; }); if (k && k < p.length - 1) w.p = p.slice(k).concat(p.slice(dist(p[0], p[p.length - 1]) < 1 ? 1 : 0, k + 1)); return w; }
+function weave0(parts, tol) { const L = parts.filter(l => l.length > 1); if (!L.length) return null; const pr = [];
+  L.forEach((a, i) => L.forEach((b, j) => { if (i === j || (a.t && a.t === b.t && a.z && b.a)) return; const d = dist(a[a.length - 1], b[0]); if (d < tol) pr.push([d + (a.z && b.a ? 0 : 1000), i, j]); })); // primero los cortes del borde; entre trozos de la misma tesela no hay corte pr.sort((a, b) => a[0] - b[0]);
+  const nx = new Map(), pv = new Map(), up = L.map((_, i) => i), root = i => up[i] === i ? i : up[i] = root(up[i]);
+  for (const [, i, j] of pr) if (!nx.has(i) && !pv.has(j) && root(i) !== root(j)) { nx.set(i, j); pv.set(j, i); up[root(i)] = root(j); }
+  const ch = []; L.forEach((_, i) => { if (pv.has(i)) return; const c = []; for (let k = i; k != null; k = nx.get(k)) for (const q of L[k]) if (!c.length || dist(c[c.length - 1], q) > .05) c.push(q); if (c.length > 1) ch.push(c); });
+  if (!ch.length) return null; if (ch.length === 1) return { p: ch[0], gap: 0 };
+  // varias partes de verdad: se empieza por la más larga y se va cogiendo la más cercana por cualquiera de las dos puntas
+  ch.sort((a, b) => cumul(b).pop() - cumul(a).pop()); let p = ch.shift(), gap = 0; while (ch.length) { let b = null; ch.forEach((c, i) => { const s = c[0], e = c[c.length - 1], a = p[0], z = p[p.length - 1]; for (const [d, m] of [[dist(z, s), 0], [dist(z, e), 1], [dist(a, e), 2], [dist(a, s), 3]]) if (!b || d < b[0]) b = [d, m, i]; });
+    const c = ch.splice(b[2], 1)[0]; if (b[1] === 1 || b[1] === 3) c.reverse(); if (b[0] > 1500) continue; gap = Math.max(gap, b[0]); p = b[1] < 2 ? p.concat(c) : c.concat(p); }
+  return { p, gap: Math.round(gap) }; }
+// «PR-TO 021. Ruta tal», «GR-7. Etapa 75S. Uno-Otro» -> { ref, n, e }
+function refOf(s) { const m = /^\s*(GR|PR|SL)(?:C(?=-[A-Z]))?[\s.-]*(?:([A-Z]{1,3})[\s.-]*)?0*(\d+(?:\.\d+)?)(?:\s?([A-Z]{1,2})(?![A-Za-zÀ-ÿ]))?(.*)$/i.exec(String(s || '').replace(/\s+/g, ' ')); if (!m || (m[2] && m[2] !== m[2].toUpperCase() && !/^\s*\w\wC?[\s.-]/.test(s))) return null;
+  let n = m[5].replace(/^[\s.,:;_–-]+/, ''), e = ''; const t = /^((?:etapa|tramo|variante|derivaci[oó]n|enlace)\s*[\dA-Z.]{0,5}?)(?:[.:,]\s*|\s+-\s*|\s+(?=[A-ZÁÉÍÓÚÑ])|$)/i.exec(n); if (t) { e = t[1].replace(/\b0+(\d)/, '$1').trim(); n = n.slice(t[0].length); }
+  n = n.replace(/[\s.,:;_–-]+$/, '').trim(); const h = n.split(/\s*[-–]\s*/); if (h.length === 2 && h[0] && h[0].toLowerCase() === h[1].toLowerCase()) n = h[0];
+  return { ref: `${m[1].toUpperCase()}${m[2] ? '-' + m[2].toUpperCase() : ''} ${m[3]}${m[4] ? ' ' + m[4].toUpperCase() : ''}`, n, e }; }
+// el folleto o topoguía enlazado en la página de una ruta
+function pdfIn(html, base, ref) { const k = refKey(ref).replace(/^(..)([A-Z]*)(.*)$/, (_, a, b, c) => c), o = new Map(); for (const m of String(html || '').matchAll(/(?:href|src|data-[a-z-]+)\s*=\s*["']([^"'<>]+?\.pdf(?:[?#][^"'<>]*)?)["']|["'(]((?:https?:)?\/[^"'()<>\s]+?\.pdf(?:\?[^"'()<>\s]*)?)["')]/gi)) { let u; try { u = new URL((m[1] || m[2]).replace(/&amp;/g, '&').trim(), base).href; } catch (x) { continue; } if (!/^https?:/.test(u)) continue; let n = decodeURIComponent(u.replace(/%(?![0-9a-f]{2})/gi, '')).toLowerCase(); n = n.slice(n.indexOf('/', 8));
+    if (/reglament|normativ|senali[sz]aci|privaci|cookie|legal|estatut|licenci|manual|convocator|tarifa|inscripci|calendari/.test(n)) continue; const f = n.split('/').pop(), s = (/topogu|folleto|ficha|tr[ií]ptico|d[ií]ptico/.test(f) ? 4 : 0) + (/ruta|sender|itinerar|recorrid|(^|[^a-z])(pr|gr|sl)[^a-z]/.test(f) ? 2 : 0) + (k && new RegExp('(^|\\D)0*' + k.replace('.', '\\.') + '(\\D|$)').test(f) ? 3 : 0); if (s > (o.get(u) || 0)) o.set(u, s); }
+  return ([...o].sort((a, b) => b[1] - a[1])[0] || [''])[0]; }
+const refKey = s => { const r = refOf(s); return r ? r.ref.replace(/[^A-Z0-9.]/g, '') : ''; };
+const api = { mvt, weave, refOf, refKey, pdfIn, retrace, sun, dist, bearing, norm, cumul, at, sample, enc, dec, simplify, nearest, passes, junctions, cues, climb, minutes, effort, way, surf, env, fromWMT, merc, stitch, split, toGPX, parseTrack, corridor, tileXY, esc, TXT };
 if (typeof module !== 'undefined') module.exports = api; root.G = api;
 })(typeof window !== 'undefined' ? window : globalThis);

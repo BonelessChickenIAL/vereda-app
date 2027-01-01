@@ -2,6 +2,14 @@
 
 El APK de cada versión está en [descargas/versiones](descargas/versiones). Todas llevan la misma firma, así que cada una se instala encima de la anterior sin perder datos.
 
+## 2.3 · 1 de enero de 2027
+- Entran los senderos homologados GR, PR y SL de toda España, del registro de la FEDME que publica el IGN. Se piden solos en la zona que miras y se juntan con los de OpenStreetMap sin repetirse.
+- Cada ruta oficial lleva su ficha y, si la página lo tiene, el folleto en PDF. Si no hay ficha conocida, un botón la busca en internet.
+- Filtros más claros: arriba Todas, Oficiales o Populares, un botón de filtros y otro de orden. Los filtros puestos se ven debajo y se quitan tocándolos.
+- En el mapa, lo que se ve se elige en una sola lista.
+- Tarjetas de ruta más fáciles de leer, con la distancia hasta la salida.
+- Los caminos del mapa que llevan número de sendero salen como oficiales.
+
 ## 2.2 · 1 de enero de 2027
 - Al buscar un sitio suelto, la lista empieza por rutas que salen de allí: la app hace unas cuantas sola y las guarda.
 - Debajo van las que pasan cerca, con la distancia, y luego las de la zona.

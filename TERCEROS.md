@@ -21,6 +21,7 @@ Las rutas, los caminos y los sitios que descarga la app son de los colaboradores
 | OpenFreeMap (OpenMapTiles) | Mapa |
 | Mapterhorn | Relieve |
 | Instituto Geográfico Nacional (CC BY 4.0) | Foto aérea y topográfico |
+| Senderos homologados GR, PR y SL | © Federación Española de Deportes de Montaña y Escalada (FEDME), del Centro de Descargas del CNIG (IGN). CC BY 4.0 FEDME. GR, PR y SL son marcas registradas de la FEDME |
 | Waymarked Trails | Rutas señalizadas |
 | Overpass | Caminos, cruces y sitios de OpenStreetMap |
 | BRouter y OSRM | Calcular caminos |

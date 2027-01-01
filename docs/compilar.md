@@ -4,7 +4,7 @@ No hace falta Android Studio. En Ubuntu:
 
 ```bash
 sudo apt install aapt apksigner zipalign dalvik-exchange libandroid-23-java android-framework-res default-jdk-headless zip
-VC=14 VN=2.3 bash app/build.sh
+VC=15 VN=2.4 bash app/build.sh
 ```
 
 Sale en `app/out/Vereda.apk`. `VC` tiene que subir en cada versión.

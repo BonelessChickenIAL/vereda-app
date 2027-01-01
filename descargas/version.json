@@ -1,10 +1,11 @@
 {
- "vc": 13,
- "v": "2.2",
- "sha": "eb83bcf0430327e63a4a3631937a59b60a3fe6127492e836065e07914836e5a3",
+ "vc": 14,
+ "v": "2.3",
+ "sha": "8ef741ec096fb0dfe63334946e83e43e1a41847f7ee4a28563b8d9841ae77fb1",
  "mb": 0.7,
  "n": [
-  "Al buscar un sitio, la lista empieza por rutas que salen de allí",
-  "Debajo, las que pasan cerca, con la distancia"
+  "Senderos oficiales GR, PR y SL de toda España, del registro del IGN y la federación",
+  "Ficha oficial y folleto en PDF en cada ruta que los tenga",
+  "Filtros más claros y tarjetas más fáciles de leer"
  ]
 }

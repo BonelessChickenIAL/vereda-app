@@ -8,6 +8,8 @@ Vereda no tiene servidor propio, cuentas, anuncios ni estadísticas de uso. Tus 
 |---|---|
 | OpenFreeMap, Mapterhorn, IGN | La zona del mapa que miras |
 | Waymarked Trails | La zona o el nombre que buscas |
+| IGN, senderos FEDME | La zona que miras |
+| Página de la ruta oficial | Al abrir una ruta con ficha, se consulta esa página para ver si tiene folleto |
 | Overpass (3 servidores) | La zona de la ruta o del mapa |
 | BRouter, OSRM | Los puntos que marcas al crear una ruta |
 | Photon | Lo que escribes en el buscador |
