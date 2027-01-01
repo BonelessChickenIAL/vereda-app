@@ -2,6 +2,10 @@
 
 El APK de cada versión está en [descargas/versiones](descargas/versiones). Todas llevan la misma firma, así que cada una se instala encima de la anterior sin perder datos.
 
+## 2.2 · 1 de enero de 2027
+- Al buscar un sitio suelto, la lista empieza por rutas que salen de allí: la app hace unas cuantas sola y las guarda.
+- Debajo van las que pasan cerca, con la distancia, y luego las de la zona.
+
 ## 2.1 · 1 de enero de 2027
 - El buscador encuentra también campings, albergues, refugios, puertos, ermitas y cualquier edificio con nombre. Antes solo salían pueblos, cimas y poco más.
 - El sitio que buscas se queda marcado en el mapa, y desde ahí puedes pedir una ruta.

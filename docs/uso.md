@@ -6,7 +6,7 @@ Con capturas y más detalle, en el [PDF](Vereda-Documentacion.pdf).
 
 - La primera vez, elige una zona: con tu posición o buscando un sitio.
 - Para cambiarla, toca «Cerca de…» y escribe un pueblo, una sierra o una ruta.
-- También valen sitios sueltos: un camping, un albergue, un puerto o una ermita. Se quedan marcados en el mapa y te dejan pedir una ruta desde ahí.
+- También valen sitios sueltos: un camping, un albergue, un puerto o una ermita. Se quedan marcados en el mapa, y la lista empieza por rutas que salen de allí. Las que llevan la etiqueta «A medida» las hace la app por caminos del mapa: nadie las ha comprobado andando.
 - «Buscar más rutas en esta zona», al final de la lista, trae las que falten.
 - Los filtros separan por distancia, dificultad, circular o lineal, entorno, tiempo, subida y sitios por los que pasa.
 

@@ -1,11 +1,10 @@
 {
- "vc": 12,
- "v": "2.1",
- "sha": "d385f32d1d7a62e63f9df8c331464265c3821b049af4ce22b940d81cac915f3b",
+ "vc": 13,
+ "v": "2.2",
+ "sha": "eb83bcf0430327e63a4a3631937a59b60a3fe6127492e836065e07914836e5a3",
  "mb": 0.7,
  "n": [
-  "El buscador encuentra campings, albergues, puertos, ermitas y edificios con nombre",
-  "El sitio que buscas se queda marcado en el mapa",
-  "Desde ahí puedes pedir una ruta"
+  "Al buscar un sitio, la lista empieza por rutas que salen de allí",
+  "Debajo, las que pasan cerca, con la distancia"
  ]
 }
