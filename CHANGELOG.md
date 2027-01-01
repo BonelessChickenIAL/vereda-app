@@ -2,6 +2,11 @@
 
 El APK de cada versión está en [descargas/versiones](descargas/versiones). Todas llevan la misma firma, así que cada una se instala encima de la anterior sin perder datos.
 
+## 2.1 · 1 de enero de 2027
+- El buscador encuentra también campings, albergues, refugios, puertos, ermitas y cualquier edificio con nombre. Antes solo salían pueblos, cimas y poco más.
+- El sitio que buscas se queda marcado en el mapa, y desde ahí puedes pedir una ruta.
+- Campings, albergues y puertos en el mapa.
+
 ## 2.0 · 28 de diciembre de 2026
 - «Volver por donde he venido»: con la ruta empezada, te guía de vuelta hasta la salida por tu propio rastro. Se salta los ramales y las vueltas que ya hayas dado, y funciona sin cobertura.
 
